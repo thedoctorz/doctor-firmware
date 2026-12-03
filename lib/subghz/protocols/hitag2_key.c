@@ -221,6 +221,24 @@ static bool fiat_v1_key_matches_any_button(
     return false;
 }
 
+static bool fiat_v1_find_epoch(
+    uint32_t uid,
+    uint8_t button,
+    uint16_t control,
+    uint32_t hop,
+    const uint8_t key[6],
+    uint32_t* epoch_io) {
+    const uint32_t start = epoch_io ? (*epoch_io & 0x3FFFFUL) : 0U;
+    for(uint32_t i = 0U; i < HITAG2_EPOCH_SPAN_FAST; i++) {
+        const uint32_t epoch = (start + i) & 0x3FFFFUL;
+        if(fiat_v1_bcm_generate_authenticator(uid, button, control, key, epoch) == hop) {
+            if(epoch_io) *epoch_io = epoch;
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool fiat_v1_key_is_builtin(const uint8_t key[6]) {
     for(uint8_t i = 0U; i < FIAT_V1_KNOWN_KEY_COUNT; i++) {
         if(memcmp(key, fiat_v1_known_keys[i], 6U) == 0) return true;
@@ -267,14 +285,20 @@ bool fiat_v1_resolve_hitag2_key(
             if(hitag2_flipper_read_u32(ff, FIAT_V1_HITAG2_EPOCH_FIELD, &epoch)) {
                 epoch &= 0x3FFFFUL;
             }
-            if(fiat_v1_key_matches(uid, button, control, hop, key, epoch) ||
-               fiat_v1_key_matches_any_button(uid, control, hop, key, epoch)) {
+            uint32_t found = epoch;
+            if(fiat_v1_find_epoch(uid, button, control, hop, key, &found) ||
+               fiat_v1_key_matches_any_button(uid, control, hop, key, 0U)) {
                 memcpy(key_out, key, sizeof(key));
-                if(epoch_out) *epoch_out = epoch;
+                if(epoch_out) *epoch_out = found;
+                if(found != epoch) {
+                    fiat_v1_store_hitag2_key(ff, key, found);
+                }
                 if(!fiat_v1_key_is_builtin(key)) {
                     Hitag2KeyDbRecord existing = {0};
                     if(!hitag2_key_db_find(uid, &existing)) {
-                        hitag2_key_db_save_key(uid, key, epoch);
+                        hitag2_key_db_save_key(uid, key, found);
+                    } else if(existing.has_key && found != existing.epoch) {
+                        hitag2_key_db_save_epoch(uid, found);
                     }
                 }
                 return true;
@@ -285,12 +309,15 @@ bool fiat_v1_resolve_hitag2_key(
     if(ff && uid != 0U && uid != UINT32_MAX) {
         Hitag2KeyDbRecord record = {0};
         if(hitag2_key_db_find(uid, &record) && record.has_key) {
-            const uint32_t db_epoch = record.epoch & 0x3FFFFUL;
-            if(fiat_v1_key_matches(uid, button, control, hop, record.key, db_epoch) ||
-               fiat_v1_key_matches_any_button(uid, control, hop, record.key, db_epoch)) {
+            uint32_t found = record.epoch & 0x3FFFFUL;
+            if(fiat_v1_find_epoch(uid, button, control, hop, record.key, &found) ||
+               fiat_v1_key_matches_any_button(uid, control, hop, record.key, 0U)) {
                 memcpy(key_out, record.key, sizeof(record.key));
-                if(epoch_out) *epoch_out = db_epoch;
-                fiat_v1_store_hitag2_key(ff, record.key, db_epoch);
+                if(epoch_out) *epoch_out = found;
+                fiat_v1_store_hitag2_key(ff, record.key, found);
+                if(found != (record.epoch & 0x3FFFFUL)) {
+                    hitag2_key_db_save_epoch(uid, found);
+                }
                 return true;
             }
         }
@@ -341,13 +368,25 @@ bool fiat_v1_flipper_accept_hitag2_key(FlipperFormat* flipper_format, const uint
     }
     uint8_t cipher_key[6];
     fiat_v1_hitag2_key_disk_to_cipher(key, cipher_key);
-    if(!fiat_v1_key_matches(uid, button, control, hop, cipher_key, 0U) &&
+
+    Hitag2KeyDbRecord existing = {0};
+    if(hitag2_key_db_find(uid, &existing) && existing.has_key) {
+        uint32_t ex_epoch = existing.epoch & 0x3FFFFUL;
+        if(fiat_v1_find_epoch(uid, button, control, hop, existing.key, &ex_epoch)) {
+            fiat_v1_store_hitag2_key(flipper_format, existing.key, ex_epoch);
+            if(ex_epoch != (existing.epoch & 0x3FFFFUL)) hitag2_key_db_save_epoch(uid, ex_epoch);
+            return true;
+        }
+    }
+
+    uint32_t epoch = 0U;
+    if(!fiat_v1_find_epoch(uid, button, control, hop, cipher_key, &epoch) &&
        !fiat_v1_key_matches_any_button(uid, control, hop, cipher_key, 0U)) {
         return false;
     }
 
-    fiat_v1_store_hitag2_key(flipper_format, cipher_key, 0U);
-    hitag2_key_db_save_key(uid, cipher_key, 0U);
+    fiat_v1_store_hitag2_key(flipper_format, cipher_key, epoch);
+    hitag2_key_db_save_key(uid, cipher_key, epoch);
     return true;
 }
 
@@ -387,8 +426,8 @@ bool hitag2_hell_find_epoch(
     uint16_t cnt10,
     uint32_t hop,
     uint32_t* epoch_out) {
-    uint32_t start = epoch_out ? (*epoch_out & 0x3FFFFUL) : 0U;
-    for(uint32_t i = 0U; i < 8U; i++) {
+    const uint32_t start = epoch_out ? (*epoch_out & 0x3FFFFUL) : 0U;
+    for(uint32_t i = 0U; i < HITAG2_EPOCH_SPAN_FAST; i++) {
         const uint32_t epoch = (start + i) & 0x3FFFFUL;
         const uint32_t full = (epoch << 10U) | (cnt10 & 0x3FFU);
         if(hitag2_hell_authenticator(uid, btn, full, key) == hop) {
@@ -554,6 +593,14 @@ bool hitag2_bf_needs_bruteforce(FlipperFormat* ff, bool require_hitag2_protocol)
     if(hitag2_read_hell_key(ff, hell_key, &epoch)) {
         return false;
     }
+
+    uint32_t serial = 0U;
+    if(hitag2_flipper_read_u32(ff, "Serial", &serial)) {
+        Hitag2KeyDbRecord record = {0};
+        if(hitag2_key_db_find(serial, &record) && record.has_key) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -658,6 +705,7 @@ bool renault_v1_apply_stored_secret(FlipperFormat* ff) {
             flipper_format_rewind(ff);
             if(flipper_format_insert_or_update_hex(ff, HITAG2_HELL_KEY_FIELD, record.key, 6U)) {
                 hitag2_flipper_u32(ff, HITAG2_HELL_EPOCH_FIELD, db_epoch);
+                if(db_epoch != (record.epoch & 0x3FFFFUL)) hitag2_key_db_save_epoch(uid, db_epoch);
                 return true;
             }
         }
@@ -700,14 +748,25 @@ bool renault_v1_flipper_accept_hitag2_key(FlipperFormat* flipper_format, const u
     uint32_t hop = 0U;
     if(!renault_v1_frame_from_flipper(flipper_format, &uid, &btn, &cnt, &hop)) return false;
 
+    Hitag2KeyDbRecord existing = {0};
+    if(hitag2_key_db_find(uid, &existing) && existing.has_key) {
+        uint32_t ex_epoch = existing.epoch & 0x3FFFFUL;
+        if(hitag2_hell_find_epoch(existing.key, uid, btn, cnt, hop, &ex_epoch)) {
+            flipper_format_rewind(flipper_format);
+            if(flipper_format_insert_or_update_hex(
+                   flipper_format, HITAG2_HELL_KEY_FIELD, existing.key, 6U)) {
+                hitag2_flipper_u32(flipper_format, HITAG2_HELL_EPOCH_FIELD, ex_epoch & 0x3FFFFUL);
+                if(ex_epoch != (existing.epoch & 0x3FFFFUL)) hitag2_key_db_save_epoch(uid, ex_epoch);
+                return true;
+            }
+        }
+    }
+
     uint32_t epoch = 0U;
     if(hitag2_flipper_read_u32(flipper_format, HITAG2_HELL_EPOCH_FIELD, &epoch)) {
         epoch &= 0x3FFFFUL;
     }
-    if(!hitag2_hell_find_epoch(key, uid, btn, cnt, hop, &epoch)) {
-        epoch = 0U;
-        if(!hitag2_hell_find_epoch(key, uid, btn, cnt, hop, &epoch)) return false;
-    }
+    if(!hitag2_hell_find_epoch(key, uid, btn, cnt, hop, &epoch)) return false;
 
     flipper_format_rewind(flipper_format);
     if(!flipper_format_insert_or_update_hex(flipper_format, HITAG2_HELL_KEY_FIELD, key, 6U)) {
@@ -715,5 +774,126 @@ bool renault_v1_flipper_accept_hitag2_key(FlipperFormat* flipper_format, const u
     }
     hitag2_flipper_u32(flipper_format, HITAG2_HELL_EPOCH_FIELD, epoch & 0x3FFFFUL);
     hitag2_key_db_save_key(uid, key, epoch);
+    return true;
+}
+
+/* ---- Epoch resync (known key, drifted counter) ------------------------------------------ */
+
+/* Gather the frame + known key + stored anchor for a Renault V1 / Fiat V1 signal. The key is
+ * taken from the signal first, then from the key DB by UID. Returns false when the protocol is
+ * not one of these two, the frame cannot be parsed, or no non-zero key is available. On success
+ * the key is left in cipher order (ready for the authenticator) and kind/uid/button/control/hop
+ * /anchor are filled. */
+static bool hitag2_epoch_gather(FlipperFormat* ff, Hitag2EpochState* state) {
+    if(!ff || !state) return false;
+
+    uint32_t uid = 0U;
+    uint8_t key[6] = {0};
+    uint32_t anchor = 0U;
+    uint8_t kind;
+    uint8_t button = 0U;
+    uint16_t control = 0U;
+    uint32_t hop = 0U;
+
+    if(hitag2_flipper_is_protocol(ff, SUBGHZ_PROTOCOL_RENAULT_V1_NAME)) {
+        kind = (uint8_t)Hitag2EpochKindRenault;
+        uint8_t btn = 0U;
+        uint16_t cnt = 0U;
+        if(!renault_v1_frame_from_flipper(ff, &uid, &btn, &cnt, &hop)) return false;
+        button = btn;
+        control = cnt;
+        if(!hitag2_read_hell_key(ff, key, &anchor)) {
+            Hitag2KeyDbRecord record = {0};
+            if(!hitag2_key_db_find(uid, &record) || !record.has_key) return false;
+            memcpy(key, record.key, sizeof(key));
+            anchor = record.epoch & 0x3FFFFUL;
+        }
+    } else if(hitag2_flipper_is_protocol(ff, SUBGHZ_PROTOCOL_FIAT_V1_NAME)) {
+        kind = (uint8_t)Hitag2EpochKindFiat;
+        if(!fiat_v1_parse_frame_from_flipper(ff, &uid, &button, &control, &hop)) return false;
+        uint8_t disk[6] = {0};
+        flipper_format_rewind(ff);
+        if(flipper_format_read_hex(ff, FIAT_V1_HITAG2_KEY_FIELD, disk, sizeof(disk))) {
+            fiat_v1_hitag2_key_disk_to_cipher(disk, key);
+            if(hitag2_flipper_read_u32(ff, FIAT_V1_HITAG2_EPOCH_FIELD, &anchor)) {
+                anchor &= 0x3FFFFUL;
+            }
+        } else {
+            Hitag2KeyDbRecord record = {0};
+            if(!hitag2_key_db_find(uid, &record) || !record.has_key) return false;
+            memcpy(key, record.key, sizeof(key));
+            anchor = record.epoch & 0x3FFFFUL;
+        }
+        bool nonzero = false;
+        for(size_t i = 0; i < sizeof(key); i++) nonzero |= key[i] != 0U;
+        if(!nonzero) return false;
+    } else {
+        return false;
+    }
+
+    if(uid == 0U || uid == UINT32_MAX) return false;
+
+    state->kind = kind;
+    state->uid = uid;
+    state->button = button;
+    state->control = control;
+    state->hop = hop;
+    state->anchor = anchor & 0x3FFFFUL;
+    memcpy(state->key, key, sizeof(state->key));
+    return true;
+}
+
+static bool hitag2_epoch_matches_fast(const Hitag2EpochState* state) {
+    uint32_t epoch = state->anchor;
+    if(state->kind == (uint8_t)Hitag2EpochKindFiat) {
+        return fiat_v1_find_epoch(
+            state->uid, state->button, state->control, state->hop, state->key, &epoch);
+    }
+    return hitag2_hell_find_epoch(
+        state->key, state->uid, state->button, state->control, state->hop, &epoch);
+}
+
+bool hitag2_epoch_needs_sync(FlipperFormat* ff) {
+    Hitag2EpochState probe = {0};
+    if(!hitag2_epoch_gather(ff, &probe)) return false;
+    return !hitag2_epoch_matches_fast(&probe);
+}
+
+bool hitag2_epoch_state_from_flipper_format(Hitag2EpochState* state, FlipperFormat* ff) {
+    furi_check(state);
+    memset(state, 0, sizeof(*state));
+    if(!hitag2_epoch_gather(ff, state)) return false;
+    state->cancel = 0;
+    state->status = HITAG2_BF_STATUS_IDLE;
+    state->progress_current = 0;
+    state->progress_total = HITAG2_HELL_EPOCH_SPAN;
+    state->epoch = state->anchor;
+    state->on_done = NULL;
+    state->on_done_ctx = NULL;
+    return true;
+}
+
+bool hitag2_epoch_patch_flipper_format_on_success(
+    FlipperFormat* ff,
+    const Hitag2EpochState* state) {
+    if(!ff || !state) return false;
+    const uint32_t epoch = state->epoch & 0x3FFFFUL;
+
+    flipper_format_rewind(ff);
+    if(state->kind == (uint8_t)Hitag2EpochKindFiat) {
+        uint8_t disk[6];
+        fiat_v1_hitag2_key_cipher_to_disk(state->key, disk);
+        if(!flipper_format_insert_or_update_hex(ff, FIAT_V1_HITAG2_KEY_FIELD, disk, 6U)) {
+            return false;
+        }
+        hitag2_flipper_u32(ff, FIAT_V1_HITAG2_EPOCH_FIELD, epoch);
+    } else {
+        if(!flipper_format_insert_or_update_hex(ff, HITAG2_HELL_KEY_FIELD, state->key, 6U)) {
+            return false;
+        }
+        hitag2_flipper_u32(ff, HITAG2_HELL_EPOCH_FIELD, epoch);
+    }
+
+    hitag2_key_db_save_epoch(state->uid, epoch);
     return true;
 }

@@ -57,11 +57,13 @@ static void ArchiveFile_t_init_set(ArchiveFile_t* obj, const ArchiveFile_t* src)
 static void ArchiveFile_t_set(ArchiveFile_t* obj, const ArchiveFile_t* src) {
     furi_string_set(obj->path, src->path);
     obj->type = src->type;
+    if(obj->custom_icon_data) {
+        free(obj->custom_icon_data);
+        obj->custom_icon_data = NULL;
+    }
     if(src->custom_icon_data) {
         obj->custom_icon_data = malloc(FAP_MANIFEST_MAX_ICON_SIZE);
         memcpy(obj->custom_icon_data, src->custom_icon_data, FAP_MANIFEST_MAX_ICON_SIZE);
-    } else {
-        obj->custom_icon_data = NULL;
     }
     furi_string_set(obj->custom_name, src->custom_name);
     obj->fav = src->fav;
@@ -78,6 +80,17 @@ static void ArchiveFile_t_clear(ArchiveFile_t* obj) {
     furi_string_free(obj->custom_name);
 }
 
+static inline int archive_file_cmpi(const char* a, const char* b) {
+    unsigned char ca, cb;
+    do {
+        ca = (unsigned char)*a++;
+        cb = (unsigned char)*b++;
+        if((ca >= 'A') && (ca <= 'Z')) ca += 'a' - 'A';
+        if((cb >= 'A') && (cb <= 'Z')) cb += 'a' - 'A';
+    } while((ca == cb) && (ca != '\0'));
+    return (int)ca - (int)cb;
+}
+
 static int ArchiveFile_t_cmp(const ArchiveFile_t* a, const ArchiveFile_t* b) {
     if(a->type == ArchiveFileTypeFolder && b->type != ArchiveFileTypeFolder) {
         return -1;
@@ -86,7 +99,7 @@ static int ArchiveFile_t_cmp(const ArchiveFile_t* a, const ArchiveFile_t* b) {
         return 1;
     }
 
-    return furi_string_cmpi(a->path, b->path);
+    return archive_file_cmpi(furi_string_get_cstr(a->path), furi_string_get_cstr(b->path));
 }
 
 #define M_OPL_ArchiveFile_t()                 \

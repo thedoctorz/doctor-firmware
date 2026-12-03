@@ -44,6 +44,34 @@ bool hitag2_bf_state_from_flipper_format(Hitag2BfState* state, FlipperFormat* ff
 bool hitag2_bf_needs_bruteforce(FlipperFormat* ff, bool require_hitag2_protocol);
 bool hitag2_bf_patch_flipper_format_on_success(FlipperFormat* ff, const Hitag2BfState* state);
 bool hitag2_bf_patch_flipper_format_on_miss(FlipperFormat* ff);
+typedef enum {
+    Hitag2EpochKindRenault = 0,
+    Hitag2EpochKindFiat = 1,
+} Hitag2EpochKind;
+
+typedef struct Hitag2EpochState Hitag2EpochState;
+struct Hitag2EpochState {
+    volatile uint8_t cancel;
+    volatile uint32_t progress_current;
+    volatile uint8_t status;
+    volatile uint32_t progress_total;
+    uint8_t kind;
+    uint32_t uid;
+    uint8_t button;
+    uint16_t control;
+    uint32_t hop;
+    uint8_t key[6];
+    uint32_t anchor;
+    uint32_t epoch;
+    void (*on_done)(void* context);
+    void* on_done_ctx;
+};
+
+bool hitag2_epoch_needs_sync(FlipperFormat* ff);
+bool hitag2_epoch_state_from_flipper_format(Hitag2EpochState* state, FlipperFormat* ff);
+void hitag2_epoch_search_run(Hitag2EpochState* state);
+int32_t hitag2_epoch_search_thread_entry(void* arg);
+bool hitag2_epoch_patch_flipper_format_on_success(FlipperFormat* ff, const Hitag2EpochState* state);
 
 bool renault_v1_flipper_needs_hitag2_key(FlipperFormat* flipper_format);
 bool renault_v1_flipper_parse_hitag2_key_text(const char* text, uint8_t key[6]);

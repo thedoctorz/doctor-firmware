@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "kia_v0.h"
+#include "common.h"
 #include "aes_common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -259,6 +261,8 @@ struct SubGhzProtocolEncoderKIA {
     uint8_t type;
     KiaV0Fields fields;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKIA);
 
 static const uint8_t kia_v0_honda_crc_table[16] = {
     0x4A,
@@ -958,8 +962,7 @@ void* subghz_protocol_encoder_kia_v0_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_kia_v0_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(kia_v0)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
 
     SubGhzProtocolEncoderKIA* instance = context;
@@ -1409,23 +1412,11 @@ SubGhzProtocolStatus
     return SubGhzProtocolStatusOk;
 }
 
-void subghz_protocol_decoder_kia_v0_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
 uint8_t subghz_protocol_decoder_kia_v0_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderKIA* instance = context;
     return subghz_protocol_blocks_get_hash_data(
         &instance->decoder, (instance->decoder.decode_count_bit / 8U) + 1U);
-}
-
-void subghz_protocol_encoder_kia_v0_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKIA* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
 }
 
 void subghz_protocol_encoder_kia_v0_stop(void* context) {
@@ -1452,7 +1443,7 @@ LevelDuration subghz_protocol_encoder_kia_v0_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v0_decoder = {
     .alloc = subghz_protocol_decoder_kia_v0_alloc,
-    .free = subghz_protocol_decoder_kia_v0_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_kia_v0_feed,
     .reset = subghz_protocol_decoder_kia_v0_reset,
     .get_hash_data = subghz_protocol_decoder_kia_v0_get_hash_data,
@@ -1463,7 +1454,7 @@ const SubGhzProtocolDecoder subghz_protocol_kia_v0_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v0_encoder = {
     .alloc = subghz_protocol_encoder_kia_v0_alloc,
-    .free = subghz_protocol_encoder_kia_v0_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_kia_v0_deserialize,
     .stop = subghz_protocol_encoder_kia_v0_stop,
     .yield = subghz_protocol_encoder_kia_v0_yield,

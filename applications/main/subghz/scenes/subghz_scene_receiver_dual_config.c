@@ -133,6 +133,7 @@ static void subghz_scene_receiver_dual_config_add_mod(
 
 void subghz_scene_receiver_dual_config_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_variable_item_list(subghz);
     subghz_txrx_dual_rx_stop(subghz->txrx);
     const bool ext_si4463 = subghz_txrx_dual_ext_is_si4463(subghz->txrx);
     subghz_txrx_dual_coerce_presets(subghz->txrx, ext_si4463);

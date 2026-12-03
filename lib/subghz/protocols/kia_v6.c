@@ -1,4 +1,5 @@
 #include "kia_v6.h"
+#include "common.h"
 #include "aes_common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -237,6 +238,8 @@ struct SubGhzProtocolEncoderKiaV6 {
     uint8_t fx_field;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKiaV6);
+
 typedef enum {
     KiaV6DecoderStepReset = 0,
     KiaV6DecoderStepWaitFirstHigh,
@@ -244,18 +247,6 @@ typedef enum {
     KiaV6DecoderStepWaitLongHigh,
     KiaV6DecoderStepData,
 } KiaV6DecoderStep;
-
-void subghz_protocol_decoder_kia_v6_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
-void subghz_protocol_encoder_kia_v6_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKiaV6* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
 
 void subghz_protocol_encoder_kia_v6_stop(void* context) {
     furi_assert(context);
@@ -281,7 +272,7 @@ LevelDuration subghz_protocol_encoder_kia_v6_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v6_decoder = {
     .alloc = subghz_protocol_decoder_kia_v6_alloc,
-    .free = subghz_protocol_decoder_kia_v6_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_kia_v6_feed,
     .reset = subghz_protocol_decoder_kia_v6_reset,
     .get_hash_data = subghz_protocol_decoder_kia_v6_get_hash_data,
@@ -309,7 +300,7 @@ static uint8_t kia_default_get_btn_code(void) {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v6_encoder = {
     .alloc = subghz_protocol_encoder_kia_v6_alloc,
-    .free = subghz_protocol_encoder_kia_v6_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_kia_v6_deserialize,
     .stop = subghz_protocol_encoder_kia_v6_stop,
     .yield = subghz_protocol_encoder_kia_v6_yield,

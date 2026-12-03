@@ -363,7 +363,7 @@ void subghz_protocol_decoder_bin_raw_reset(void* context) {
 #endif
 }
 
-static bool subghz_protocol_decoder_bin_raw_buffers(SubGhzProtocolDecoderBinRAW* instance) {
+bool subghz_protocol_decoder_bin_raw_prepare(SubGhzProtocolDecoderBinRAW* instance) {
     if(instance->data_raw != NULL) return true;
     // A decoder loaded from disk owns only a small data buffer.
     free(instance->data);
@@ -893,7 +893,7 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 
         bin_raw_debug("%ld %ld :", (int32_t)rssi, (int32_t)instance->adaptive_threshold_rssi);
         if(rssi > (instance->adaptive_threshold_rssi + BIN_RAW_DELTA_RSSI)) {
-            if(!subghz_protocol_decoder_bin_raw_buffers(instance)) break;
+            if(!subghz_protocol_decoder_bin_raw_prepare(instance)) break;
             instance->data_raw_ind = 0;
             memset(instance->data_raw, 0x00, BIN_RAW_BUF_RAW_SIZE * sizeof(int32_t));
             memset(instance->data, 0x00, BIN_RAW_BUF_RAW_SIZE * sizeof(uint8_t));

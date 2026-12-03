@@ -64,8 +64,8 @@ bool rpc_session_is_closed(RpcSession* session);
  *
  * @param   rpc     instance
  * @param   owner   owner of session
- * @return          pointer to RpcSession descriptor, or
- *                  NULL if RPC is busy and can't open session now
+ * @return          pointer to RpcSession descriptor, or NULL if a session
+ *                  cannot be opened with the available memory
  */
 RpcSession* rpc_session_open(Rpc* rpc, RpcOwner owner);
 

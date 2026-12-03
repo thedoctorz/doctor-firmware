@@ -1,0 +1,1250 @@
+App(
+    appid="nfc",
+    name="NFC",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    targets=["f7"],
+    entry_point="nfc_app",
+    icon="A_NFC_14",
+    stack_size=5 * 1024,
+    order=30,
+    resources="resources",
+    sources=[
+        "*.c*",
+        "!plugins",
+        "!lib",
+        "!api/mosgortrans",
+        "!api/gallagher",
+        "!helpers/protocol_support/iso14443_3a",
+        "!helpers/protocol_support/iso14443_3b",
+        "!helpers/protocol_support/iso14443_4a",
+        "!helpers/protocol_support/iso14443_4b",
+        "!helpers/protocol_support/iso15693_3",
+        "!helpers/protocol_support/felica",
+        "!helpers/protocol_support/mf_ultralight",
+        "!helpers/protocol_support/mf_classic",
+        "!helpers/protocol_support/mf_plus",
+        "!helpers/protocol_support/mf_desfire",
+        "!helpers/protocol_support/slix",
+        "!helpers/protocol_support/st25tb",
+        "!helpers/protocol_support/texkom",
+        "!helpers/protocol_support/ntag4xx",
+        "!helpers/protocol_support/type_4_tag",
+        "!helpers/protocol_support/emv",
+        "!helpers/mf_classic_key_cache.c",
+        "!helpers/mf_plus_key_cache.c",
+        "!helpers/mf_ultralight_auth.c",
+        "!helpers/felica_auth.c",
+        "!helpers/slix_unlock.c",
+        "!helpers/mf_user_dict.c",
+        "!helpers/mfkey32_logger.c",
+        "!helpers/nfc_emv_parser.c",
+        "!helpers/compact_crypto",
+    ],
+    fap_private_libs=[
+        Lib(
+            name="nfc",
+            source_root="#/lib/nfc",
+            fap_include_paths=["."],
+            sources=[
+                "*.c*",
+                # Implementations that ship in nfc_*.fal. Leaving them out of
+                # the FAP means a card that is not one of these never pays for
+                # their poller/listener .text. Add Manually fill lives in the
+                # Classic/Plus/Ultralight plugins, so those protocols can stay
+                # out too. Names for the generator menu stay (tiny string table).
+                "!helpers/nfc_data_generator.c",
+                "!helpers/nfc_data_generator_mf_ultralight.c",
+                "!helpers/nfc_data_generator_mf_classic.c",
+                "!helpers/nfc_data_generator_mf_plus.c",
+                "!helpers/nfc_data_generator_texkom.c",
+                # Static all-protocol tables; the FAP uses nfc_protocol_registry.
+                "!protocols/nfc_device_defs.c",
+                "!protocols/nfc_poller_defs.c",
+                "!protocols/nfc_listener_defs.c",
+                "!nfc_mock.c",
+                "!protocols/iso14443_3b",
+                "!protocols/iso14443_4a",
+                "!protocols/iso14443_4b",
+                "!protocols/iso15693_3",
+                "!helpers/iso14443_4_layer.c",
+                "!helpers/nxp_native_command.c",
+                "!helpers/crypto1.c",
+                "!helpers/iso13239_crc.c",
+                "!protocols/felica",
+                "!protocols/mf_ultralight",
+                "!protocols/mf_classic",
+                "!protocols/mf_plus",
+                "!protocols/mf_desfire",
+                "!protocols/slix",
+                "!protocols/st25tb",
+                "!protocols/texkom",
+                "!protocols/ntag4xx",
+                "!protocols/type_4_tag",
+                "!protocols/emv",
+            ],
+        )
+    ],
+    fap_libs=["assets"],
+    fap_icon="icon.png",
+    fap_icon_assets="icons",
+    fap_category="NFC",
+    fap_exclude_libs=["gcc"],
+)
+
+# Scan pack: detect-only pollers for every protocol that is not built into
+# nfc.fap. Loaded only while Read/Detect scans, then freed before the matching
+# protocol plugin is loaded. NFC_POLLER_DETECT_ONLY turns each poller's run()
+# into NULL so --gc-sections drops the read state machines.
+App(
+    appid="nfc_scan",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_scan_ep",
+    requires=["nfc"],
+    # FeliCa / Ultralight poller alloc/free init and free a DES context.
+    sources=["plugins/scan/*.c", "helpers/compact_crypto/*.c"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_scan_pollers",
+            source_root="#/lib/nfc/protocols",
+            fap_include_paths=["../..", ".."],
+            sources=[
+                "iso14443_3b/*.c",
+                "iso14443_4a/*.c",
+                "iso14443_4b/*.c",
+                "iso15693_3/*.c",
+                "felica/*.c",
+                "st25tb/*.c",
+                "slix/*.c",
+                "mf_classic/*.c",
+                "mf_ultralight/*.c",
+                "mf_plus/*.c",
+                "mf_desfire/*.c",
+                "ntag4xx/*.c",
+                "type_4_tag/*.c",
+                "emv/*.c",
+                "texkom/*.c",
+                "!*listener*",
+                "!*_sync.c",
+            ],
+            cdefines=["NFC_POLLER_DETECT_ONLY"],
+            cflags=["-Wno-unused-function", "-Wno-unused-const-variable"],
+            cincludes=["lib"],
+        ),
+        Lib(
+            name="nfc_crypto1",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["crypto1.c", "iso14443_4_layer.c", "nxp_native_command.c", "iso13239_crc.c"],
+        ),
+        # Linked after its user (static libs resolve left to right); the user
+        # finds the header through cincludes.
+        Lib(
+            name="nfc_scan_maxim_crc",
+            source_root="#/applications/main/nfc/lib",
+            sources=["one_wire/maxim_crc.c"],
+        ),
+    ],
+)
+
+# Protocol support plugins
+
+App(
+    appid="nfc_iso14443_3a",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_iso14443_3a_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/iso14443_3a/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="nfc_iso14443_3b",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_iso14443_3b_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/iso14443_3b/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_iso14443_3b", source_root="#/lib/nfc/protocols/iso14443_3b", fap_include_paths=["../.."]),
+    ],
+)
+
+App(
+    appid="nfc_iso14443_4a",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_iso14443_4a_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/iso14443_4a/*.c*",
+        "helpers/protocol_support/iso14443_3a/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_iso14443_4a", source_root="#/lib/nfc/protocols/iso14443_4a", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_iso14443_4_helpers",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["iso14443_4_layer.c", "nxp_native_command.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_iso14443_4b",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_iso14443_4b_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/iso14443_4b/*.c",
+        "helpers/protocol_support/iso14443_3b/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_iso14443_4b", source_root="#/lib/nfc/protocols/iso14443_4b", fap_include_paths=["../.."]),
+        Lib(name="nfc_iso14443_3b", source_root="#/lib/nfc/protocols/iso14443_3b", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_iso14443_4_layer",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["iso14443_4_layer.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_iso15693_3",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_iso15693_3_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/iso15693_3/*.c*",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_iso15693_3", source_root="#/lib/nfc/protocols/iso15693_3", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_iso13239_crc",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["iso13239_crc.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_felica",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_felica_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/felica/*.c",
+        "helpers/felica_*.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_felica", source_root="#/lib/nfc/protocols/felica", fap_include_paths=["../.."]),
+    ],
+)
+
+App(
+    appid="nfc_mf_ultralight",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_ultralight_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/mf_ultralight/*.c*",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_ultralight_*.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    # Dolphin illustrations the app itself never draws.
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_mf_ultralight", source_root="#/lib/nfc/protocols/mf_ultralight", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_data_generator_mf_ultralight",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_ultralight.c"],
+        ),
+    ],
+)
+
+# Read and emulate-only builds of the two largest protocols. The app keeps the
+# one the current screen needs resident (see NfcProtocolSupportPlugin.build).
+App(
+    appid="nfc_mf_ultralight_read",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_ultralight_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_ultralight_read.c",
+        "helpers/protocol_support/mf_ultralight/*.c*",
+        "!helpers/protocol_support/mf_ultralight/mf_ultralight.c",
+        "!helpers/protocol_support/mf_ultralight/nfc_scene_mf_ultralight_capture_pass.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_ultralight_*.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_ultralight_poll",
+            source_root="#/lib/nfc/protocols/mf_ultralight",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*listener*"],
+        ),
+        Lib(
+            name="nfc_data_generator_mf_ultralight",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_ultralight.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_classic_read",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_classic_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_classic_read.c",
+        "helpers/protocol_support/mf_classic/mf_classic_render.c",
+        "helpers/protocol_support/mf_classic/mf_classic_plugin_api_table.cpp",
+        # Only the scenes that drive the poller; listening and radio-less ones are in _emu.
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_dict_attack.c",
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_update_initial*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_classic_*.c",
+        "helpers/mf_user_dict.c",
+        "helpers/mfkey32_logger.c",
+    ],
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_classic_poll",
+            source_root="#/lib/nfc/protocols/mf_classic",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*listener*"],
+        ),
+        Lib(
+            name="nfc_crypto1",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["crypto1.c"],
+        ),
+        Lib(
+            name="nfc_data_generator_mf_classic",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_classic.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_classic_sync",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_classic_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_classic_sync.c",
+        "helpers/protocol_support/mf_classic/mf_classic_plugin_api_table.cpp",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_classic_poll",
+            source_root="#/lib/nfc/protocols/mf_classic",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*listener*"],
+        ),
+        Lib(
+            name="nfc_crypto1",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["crypto1.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_ultralight_emu",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_ultralight_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_ultralight_emu.c",
+        "plugins/variants/nfc_mf_ultralight_emu_api.cpp",
+        "helpers/protocol_support/mf_ultralight/mf_ultralight_render.c",
+        "helpers/protocol_support/mf_ultralight/nfc_scene_mf_ultralight_capture_pass.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_ultralight_listen",
+            source_root="#/lib/nfc/protocols/mf_ultralight",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*poller*"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_classic_emu",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_classic_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_classic_emu.c",
+        "plugins/variants/nfc_mf_classic_emu_api.cpp",
+        "helpers/protocol_support/mf_classic/mf_classic_render.c",
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_detect_reader.c",
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_mfkey_*.c",
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_show_keys.c",
+        "helpers/protocol_support/mf_classic/nfc_scene_mf_classic_keys*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_classic_*.c",
+        "helpers/mf_user_dict.c",
+        "helpers/mfkey32_logger.c",
+    ],
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_classic_listen",
+            source_root="#/lib/nfc/protocols/mf_classic",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*poller*"],
+        ),
+        Lib(
+            name="nfc_crypto1",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["crypto1.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_classic",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_classic_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/mf_classic/*.c*",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_classic_*.c",
+        "helpers/mf_user_dict.c",
+        "helpers/mfkey32_logger.c",
+    ],
+    # Dolphin illustrations the app itself never draws.
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_mf_classic", source_root="#/lib/nfc/protocols/mf_classic", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_crypto1",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=["../.."],
+            sources=["crypto1.c"],
+        ),
+        Lib(
+            name="nfc_data_generator_mf_classic",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_classic.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_plus_read",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_plus_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_plus_read.c",
+        # Only the scenes that drive the poller; the radio-less ones are in nfc_mf_plus_emu.
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_dict_attack.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_update_initial*.c",
+        "helpers/protocol_support/mf_plus/mf_plus_render.c",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_plus_key_cache.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_plus_poll",
+            source_root="#/lib/nfc/protocols/mf_plus",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*listener*"],
+        ),
+        Lib(
+            name="nfc_data_generator_mf_plus",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_plus.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_plus_emu",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_plus_ep",
+    requires=["nfc"],
+    sources=[
+        "plugins/variants/nfc_mf_plus_emu.c",
+        "helpers/protocol_support/mf_plus/mf_plus_render.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_show_keys.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_more_info.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_iso4_info.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_version.c",
+        "helpers/protocol_support/mf_plus/nfc_scene_mf_plus_keys*.c",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_plus_key_cache.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_mf_plus_listen",
+            source_root="#/lib/nfc/protocols/mf_plus",
+            fap_include_paths=["../.."],
+            sources=["*.c", "!*poller*"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_plus",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_plus_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/mf_plus/*.c",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+        "helpers/mf_plus_key_cache.c",
+        "helpers/compact_crypto/*.c",
+    ],
+    # Dolphin illustrations the app itself never draws.
+    fap_libs=["assets"],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_mf_plus", source_root="#/lib/nfc/protocols/mf_plus", fap_include_paths=["../.."]),
+        Lib(
+            name="nfc_data_generator_mf_plus",
+            source_root="#/lib/nfc/helpers",
+            fap_include_paths=[".", "../.."],
+            sources=["nfc_data_generator_mf_plus.c"],
+        ),
+    ],
+)
+
+App(
+    appid="nfc_mf_desfire",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_mf_desfire_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/mf_desfire/*.c*",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_mf_desfire", source_root="#/lib/nfc/protocols/mf_desfire", fap_include_paths=["../.."]),
+    ],
+)
+
+App(
+    appid="nfc_slix",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_slix_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/slix/*.c",
+        "helpers/protocol_support/iso15693_3/*.c",
+        "helpers/slix_unlock.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_slix", source_root="#/lib/nfc/protocols/slix", fap_include_paths=["../.."]),
+    ],
+)
+
+App(
+    appid="nfc_st25tb",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_st25tb_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/st25tb/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_st25tb", source_root="#/lib/nfc/protocols/st25tb", fap_include_paths=["../.."]),
+    ],
+)
+
+# Texkom: the lib's checksum is the 1-Wire Maxim CRC8, whose lib/one_wire left
+# the firmware with iButton, so the plugin carries its own copy.
+App(
+    appid="nfc_texkom",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_texkom_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/texkom/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_texkom",
+            source_root="#/lib/nfc/protocols/texkom",
+            fap_include_paths=["../.."],
+            cincludes=["lib"],
+        ),
+        Lib(
+            name="nfc_texkom_gen",
+            source_root="#/lib/nfc/helpers",
+            sources=["nfc_data_generator_texkom.c"],
+        ),
+        # Linked after its user (static libs resolve left to right); the user
+        # finds the header through cincludes.
+        Lib(
+            name="nfc_maxim_crc",
+            source_root="#/applications/main/nfc/lib",
+            sources=["one_wire/maxim_crc.c"],
+        ),
+    ],
+)
+
+
+App(
+    appid="nfc_ntag4xx",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_ntag4xx_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/ntag4xx/*.c",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_ntag4xx", source_root="#/lib/nfc/protocols/ntag4xx", fap_include_paths=["../.."]),
+    ],
+)
+App(
+    appid="nfc_type_4_tag",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_type_4_tag_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/type_4_tag/*.c",
+        "helpers/protocol_support/iso14443_4a/*.c",
+        "helpers/protocol_support/iso14443_3a/*.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_type_4_tag", source_root="#/lib/nfc/protocols/type_4_tag", fap_include_paths=["../.."]),
+        Lib(name="nfc_mf_desfire", source_root="#/lib/nfc/protocols/mf_desfire", fap_include_paths=["../.."]),
+        Lib(name="nfc_ntag4xx", source_root="#/lib/nfc/protocols/ntag4xx", fap_include_paths=["../.."]),
+    ],
+)
+
+App(
+    appid="nfc_emv",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="nfc_emv_ep",
+    requires=["nfc"],
+    sources=[
+        "helpers/protocol_support/emv/*.c",
+        "helpers/nfc_emv_parser.c",
+    ],
+    fal_embedded=True,
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(name="nfc_emv", source_root="#/lib/nfc/protocols/emv", fap_include_paths=["../.."]),
+    ],
+)
+
+# Parser plugins
+
+App(
+    appid="bambu_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="bambu_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/bambu.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="all_in_one_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="all_in_one_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/all_in_one.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="smartrider_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="smartrider_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/smartrider.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="microel_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="microel_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/microel.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="mizip_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="mizip_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/mizip.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="hi_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="hi_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/hi.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="opal_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="opal_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/opal.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="myki_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="myki_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/myki.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="troika_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="troika_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/troika.c", "api/mosgortrans/mosgortrans_util.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="social_moscow_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="social_moscow_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/social_moscow.c", "api/mosgortrans/mosgortrans_util.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="plantain_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="plantain_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/plantain.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="szppk_so_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="szppk_so_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/szppk_so.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="sk_tk_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="sk_tk_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/sk_tk.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="sev_tk_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="sev_tk_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/sevppk_tk.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="two_cities_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="two_cities_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/two_cities.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="umarsh_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="umarsh_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/umarsh.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="metromoney_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="metromoney_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/metromoney.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="charliecard_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="charliecard_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/charliecard.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="kazan_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="kazan_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/kazan.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="aime_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="aime_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/aime.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="bip_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="bip_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/bip.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="saflok_mfc_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("SL_PROTO", "SL_PROTO_MFC")],
+    entry_point="saflok_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/saflok.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="saflok_ul_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("SL_PROTO", "SL_PROTO_UL")],
+    entry_point="saflok_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/saflok.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="mykey_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="mykey_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/mykey.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="zolotaya_korona_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="zolotaya_korona_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/zolotaya_korona.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="zolotaya_korona_online_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="zolotaya_korona_online_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/zolotaya_korona_online.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="gallagher_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="gallagher_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/gallagher.c", "api/gallagher/gallagher_util.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="clipper_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="clipper_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/clipper.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="hid_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="hid_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/hid.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="washcity_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="washcity_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/washcity.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="emv_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="emv_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/emv.c", "helpers/nfc_emv_parser.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="ndef_ul_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("NDEF_PROTO", "NDEF_PROTO_UL")],
+    entry_point="ndef_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/ndef.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="ndef_mfc_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("NDEF_PROTO", "NDEF_PROTO_MFC")],
+    entry_point="ndef_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/ndef.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="ndef_slix_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("NDEF_PROTO", "NDEF_PROTO_SLIX")],
+    entry_point="ndef_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/ndef.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="ndef_t4t_parser",
+    apptype=FlipperAppType.PLUGIN,
+    cdefines=[("NDEF_PROTO", "NDEF_PROTO_T4T")],
+    entry_point="ndef_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/ndef.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="itso_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="itso_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/itso.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="skylanders_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="skylanders_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/skylanders.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="hworld_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="hworld_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/hworld.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+# Hotel key systems (official flipperzero-firmware #4323).
+App(
+    appid="hotels_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="hotels_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/hotels.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+# CTAS Andalucia transport card balance (unleashed-firmware #808, unmerged).
+App(
+    appid="andalucia_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="andalucia_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/andalucia.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+# treA transport card (Momentum-Firmware #462, unmerged).
+App(
+    appid="trea_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="trea_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/trea.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="trt_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="trt_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/trt.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="disney_infinity_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="disney_infinity_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/disney_infinity.c", "helpers/compact_crypto/*.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="sonicare_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="sonicare_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/sonicare.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="csc_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="csc_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/csc.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="ventra_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="ventra_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/ventra.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+
+App(
+    appid="banapass_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="banapass_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/banapass.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="aic_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="aic_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/aic.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="octopus_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="octopus_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/octopus.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="snapmaker_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="snapmaker_plugin_ep",
+    targets=["f7"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/snapmaker.c"],
+    fap_exclude_libs=["gcc"],
+)

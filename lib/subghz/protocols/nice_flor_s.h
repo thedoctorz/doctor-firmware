@@ -29,6 +29,11 @@ SubGhzProtocolStatus
 
 uint64_t subghz_protocol_nice_flor_s_encrypt(uint64_t data, const char* file_name);
 
+bool subghz_protocol_encoder_nice_flor_s_get_upload_view(
+    void* context,
+    const LevelDuration** upload,
+    size_t* size);
+
 /**
  * Allocate SubGhzProtocolDecoderNiceFlorS.
  * @param environment Pointer to a SubGhzEnvironment instance

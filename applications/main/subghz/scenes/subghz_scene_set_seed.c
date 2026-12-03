@@ -1,5 +1,5 @@
-#include "../subghz_i.h"
-#include "../helpers/subghz_txrx_create_protocol_key.h"
+#include <subghz/subghz_i.h>
+#include <subghz/helpers/subghz_txrx_create_protocol_key.h>
 
 #include <machine/endian.h>
 
@@ -16,6 +16,8 @@ void subghz_scene_set_seed_on_enter(void* context) {
 
     uint8_t* byte_ptr = NULL;
     uint8_t byte_count = 0;
+    const bool second = scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetSeed);
+    bool swap = true;
 
     switch(subghz->gen_info->type) {
     case GenFaacSLH:
@@ -26,6 +28,16 @@ void subghz_scene_set_seed_on_enter(void* context) {
         byte_ptr = (uint8_t*)&subghz->gen_info->keeloq_seed.seed;
         byte_count = sizeof(subghz->gen_info->keeloq_seed.seed);
         break;
+    case GenNiceFlorS:
+        if(second) {
+            byte_ptr = subghz->gen_info->nice_flor_s.cert;
+            byte_count = sizeof(subghz->gen_info->nice_flor_s.cert);
+            swap = false;
+        } else {
+            byte_ptr = (uint8_t*)&subghz->gen_info->nice_flor_s.ic;
+            byte_count = sizeof(subghz->gen_info->nice_flor_s.ic);
+        }
+        break;
     // Not needed for these types
     case GenKeeloq:
     case GenAlutechAt4n:
@@ -35,9 +47,9 @@ void subghz_scene_set_seed_on_enter(void* context) {
     case GenBenincaARC:
     case GenJarolift:
     case GenDitecGOL4:
-    case GenNiceFlorS:
     case GenSecPlus2:
     case GenPhoenixV2:
+    case GenPrastel:
     case GenData:
     case GenSecPlus1:
     case GenCameAtomo:
@@ -49,11 +61,28 @@ void subghz_scene_set_seed_on_enter(void* context) {
     furi_assert(byte_ptr);
     furi_assert(byte_count > 0);
 
-    *((uint32_t*)byte_ptr) = __bswap32(*((uint32_t*)byte_ptr)); // Convert
+    if(swap) {
+        if(byte_count == 2) {
+            *((uint16_t*)byte_ptr) = __bswap16(*((uint16_t*)byte_ptr));
+        } else {
+            *((uint32_t*)byte_ptr) = __bswap32(*((uint32_t*)byte_ptr));
+        }
+    }
 
     // Setup view
     ByteInput* byte_input = subghz->byte_input;
-    byte_input_set_header_text(byte_input, "Enter SEED in hex");
+    const char* header = "Enter SEED in hex";
+    if(subghz->gen_info->type == GenNiceFlorS) {
+        header = second ? "Enter CERT in hex" : "Enter IC in hex";
+    } else if(
+        (subghz->gen_info->type == GenKeeloqSeed) &&
+        ((strcmp(subghz->gen_info->keeloq_seed.manuf, "Monarch") == 0) ||
+         (strcmp(subghz->gen_info->keeloq_seed.manuf, "Phantom_Hiland") == 0) ||
+         (strcmp(subghz->gen_info->keeloq_seed.manuf, "FAAC_FIX") == 0) ||
+         (strcmp(subghz->gen_info->keeloq_seed.manuf, "Dea_Mio") == 0))) {
+        header = "Enter DISC. in hex";
+    }
+    byte_input_set_header_text(byte_input, header);
     byte_input_set_result_callback(
         byte_input, subghz_scene_set_seed_byte_input_callback, NULL, subghz, byte_ptr, byte_count);
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdByteInput);
@@ -90,6 +119,30 @@ bool subghz_scene_set_seed_on_event(void* context, SceneManagerEvent event) {
                     subghz->gen_info->keeloq_seed.seed,
                     subghz->gen_info->keeloq_seed.manuf);
                 break;
+            case GenNiceFlorS:
+                if(!scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetSeed)) {
+                    subghz->gen_info->nice_flor_s.ic = __bswap16(subghz->gen_info->nice_flor_s.ic);
+                    if(subghz->gen_info->nice_flor_s.cert_wanted) {
+                        scene_manager_set_scene_state(
+                            subghz->scene_manager, SubGhzSceneSetSeed, 1);
+                        subghz_scene_set_seed_on_enter(subghz);
+                        return true;
+                    }
+                }
+                generated_protocol = subghz_txrx_gen_nice_flor_s_protocol(
+                    subghz->txrx,
+                    subghz->gen_info->mod,
+                    subghz->gen_info->freq,
+                    subghz->gen_info->nice_flor_s.serial,
+                    subghz->gen_info->nice_flor_s.btn,
+                    subghz->gen_info->nice_flor_s.cnt,
+                    subghz->gen_info->nice_flor_s.nice_one,
+                    subghz->gen_info->nice_flor_s.o_code,
+                    subghz->gen_info->nice_flor_s.ic,
+                    (uint32_t)subghz->gen_info->nice_flor_s.cert[0] << 16 |
+                        (uint32_t)subghz->gen_info->nice_flor_s.cert[1] << 8 |
+                        subghz->gen_info->nice_flor_s.cert[2]);
+                break;
             // Not needed for these types
             case GenKeeloq:
             case GenAlutechAt4n:
@@ -99,9 +152,9 @@ bool subghz_scene_set_seed_on_event(void* context, SceneManagerEvent event) {
             case GenBenincaARC:
             case GenJarolift:
             case GenDitecGOL4:
-            case GenNiceFlorS:
             case GenSecPlus2:
             case GenPhoenixV2:
+            case GenPrastel:
             case GenData:
             case GenSecPlus1:
             case GenCameAtomo:
@@ -118,9 +171,9 @@ bool subghz_scene_set_seed_on_event(void* context, SceneManagerEvent event) {
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneShowError);
             } else {
                 subghz_file_name_clear(subghz);
-
                 scene_manager_set_scene_state(
-                    subghz->scene_manager, SubGhzSceneSetType, SubGhzCustomEventManagerSet);
+                    subghz->scene_manager, SubGhzSceneSaveName, SubGhzCustomEventManagerSet);
+
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaveName);
             }
         }
@@ -131,6 +184,7 @@ bool subghz_scene_set_seed_on_event(void* context, SceneManagerEvent event) {
 void subghz_scene_set_seed_on_exit(void* context) {
     SubGhz* subghz = context;
 
+    scene_manager_set_scene_state(subghz->scene_manager, SubGhzSceneSetSeed, 0);
     // Clear view
     byte_input_set_result_callback(subghz->byte_input, NULL, NULL, NULL, NULL, 0);
     byte_input_set_header_text(subghz->byte_input, "");

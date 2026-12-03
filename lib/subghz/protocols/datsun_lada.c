@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "datsun_lada.h"
+#include "common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
 #include "../blocks/encoder.h"
@@ -45,6 +47,8 @@ struct SubGhzProtocolEncoderDatsunLada {
     uint8_t raw[DATSUN_LADA_FRAME_BYTES];
     bool overflow;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderDatsunLada);
 
 static uint8_t datsun_lada_bit(uint8_t value, uint8_t index) {
     return (value >> index) & 1U;
@@ -313,7 +317,7 @@ static void datsun_lada_transmit(
 
 const SubGhzProtocolDecoder subghz_protocol_datsun_lada_decoder = {
     .alloc = subghz_protocol_decoder_datsun_lada_alloc,
-    .free = subghz_protocol_decoder_datsun_lada_free,
+    .free = subghz_protocol_decoder_common_free,
     .reset = subghz_protocol_decoder_datsun_lada_reset,
     .feed = subghz_protocol_decoder_datsun_lada_feed,
     .get_hash_data = subghz_protocol_decoder_datsun_lada_get_hash_data,
@@ -324,7 +328,7 @@ const SubGhzProtocolDecoder subghz_protocol_datsun_lada_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_datsun_lada_encoder = {
     .alloc = subghz_protocol_encoder_datsun_lada_alloc,
-    .free = subghz_protocol_encoder_datsun_lada_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_datsun_lada_deserialize,
     .stop = subghz_protocol_encoder_datsun_lada_stop,
     .yield = subghz_protocol_encoder_datsun_lada_yield,
@@ -364,11 +368,6 @@ void* subghz_protocol_decoder_datsun_lada_alloc(SubGhzEnvironment* environment) 
     instance->base.protocol = &subghz_protocol_datsun_lada;
     instance->generic.protocol_name = SUBGHZ_PROTOCOL_DATSUN_LADA_NAME;
     return instance;
-}
-
-void subghz_protocol_decoder_datsun_lada_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_datsun_lada_reset(void* context) {
@@ -520,13 +519,6 @@ void* subghz_protocol_encoder_datsun_lada_alloc(SubGhzEnvironment* environment) 
     return instance;
 }
 
-void subghz_protocol_encoder_datsun_lada_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderDatsunLada* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_datsun_lada_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderDatsunLada* instance = context;
@@ -549,8 +541,7 @@ LevelDuration subghz_protocol_encoder_datsun_lada_yield(void* context) {
     return value;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_datsun_lada_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(datsun_lada)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderDatsunLada* instance = context;
     subghz_protocol_encoder_datsun_lada_stop(instance);

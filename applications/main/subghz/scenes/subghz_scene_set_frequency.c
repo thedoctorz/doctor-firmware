@@ -61,6 +61,7 @@ static void subghz_scene_set_frequency_popup_callback(void* context) {
 
 void subghz_scene_set_frequency_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_number_input(subghz);
     NumberInput* number_input = subghz->number_input;
     const int32_t current_khz = (int32_t)(subghz_txrx_get_frequency_hz(subghz->txrx) / 1000UL);
 

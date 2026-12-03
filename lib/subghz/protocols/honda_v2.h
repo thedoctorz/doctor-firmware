@@ -29,7 +29,6 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_honda_v2_get_string(void* context, FuriString* output);
 
 void* subghz_protocol_encoder_honda_v2_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_encoder_honda_v2_free(void* context);
 SubGhzProtocolStatus
     subghz_protocol_encoder_honda_v2_deserialize(void* context, FlipperFormat* flipper_format);
 void subghz_protocol_encoder_honda_v2_stop(void* context);

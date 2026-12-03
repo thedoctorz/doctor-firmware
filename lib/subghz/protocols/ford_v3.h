@@ -16,7 +16,6 @@
 extern const SubGhzProtocol subghz_protocol_ford_v3;
 
 void* subghz_protocol_decoder_ford_v3_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_ford_v3_free(void* context);
 void subghz_protocol_decoder_ford_v3_reset(void* context);
 void subghz_protocol_decoder_ford_v3_feed(void* context, bool level, uint32_t duration);
 uint8_t subghz_protocol_decoder_ford_v3_get_hash_data(void* context);

@@ -39,7 +39,9 @@ void* realloc(void* ptr, size_t size) {
 }
 
 void* calloc(size_t count, size_t size) {
-    return pvPortMalloc(count * size);
+    size_t total;
+    furi_check(!__builtin_mul_overflow(count, size, &total), "out of memory");
+    return pvPortMalloc(total);
 }
 
 char* strdup(const char* s) {

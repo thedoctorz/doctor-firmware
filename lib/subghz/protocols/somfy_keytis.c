@@ -84,7 +84,7 @@ void* subghz_protocol_encoder_somfy_keytis_alloc(SubGhzEnvironment* environment)
         sizeof(SubGhzProtocolEncoderSomfyKeytis),
         &subghz_protocol_somfy_keytis,
         3,
-        560);
+        560); // worst case 536 on an all zero or all one key
 }
 
 void* subghz_protocol_decoder_somfy_keytis_alloc(SubGhzEnvironment* environment) {

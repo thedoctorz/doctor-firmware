@@ -414,6 +414,8 @@ static void subghz_rx_session_on_rx(
         }
         serialized = subghz_rx_session_dump_format(format);
         if(!serialized || serialized[0] == '\0') break;
+        flipper_format_free(format);
+        format = NULL;
         if(!instance->callbacks.on_hit) break;
 
         size_t pulse_count = 0;
@@ -434,7 +436,7 @@ static void subghz_rx_session_on_rx(
     } while(false);
 
     free(serialized);
-    flipper_format_free(format);
+    if(format) flipper_format_free(format);
     subghz_receiver_reset(receiver);
 
     instance->hop_stamp = furi_get_tick();
@@ -909,7 +911,15 @@ SubGhzRxSessionStatus subghz_rx_session_transmit(
             subghz_transmitter_alloc_init(instance->environment, furi_string_get_cstr(protocol));
         if(!transmitter) break;
         flipper_format_rewind(format);
-        if(subghz_transmitter_deserialize(transmitter, format) != SubGhzProtocolStatusOk) break;
+        const SubGhzProtocolStatus encoder_status =
+            subghz_transmitter_deserialize(transmitter, format);
+        if(encoder_status != SubGhzProtocolStatusOk) {
+            if(encoder_status == SubGhzProtocolStatusErrorEncoderUnavailable ||
+               encoder_status == SubGhzProtocolStatusErrorEncoderNoMemory) {
+                status = SubGhzRxSessionStatusErrorInternal;
+            }
+            break;
+        }
 
         subghz_rx_session_pump_pause(instance);
         furi_mutex_acquire(instance->config_mutex, FuriWaitForever);

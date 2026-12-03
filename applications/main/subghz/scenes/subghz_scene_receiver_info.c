@@ -2,6 +2,7 @@
 
 #include <lib/subghz/blocks/custom_btn.h>
 #include <lib/subghz/protocols/hitag2.h>
+#include <lib/subghz/protocols/ford_v1_jlr.h>
 #include <lib/subghz/protocols/psa.h>
 
 #include "../helpers/subghz_psa_bf.h"
@@ -65,12 +66,15 @@ static void subghz_scene_receiver_info_configure_button_map(FlipperFormat* ff) {
     FuriString* protocol = furi_string_alloc();
     uint32_t type = 0;
     uint32_t rolling = 0;
+    uint32_t jlr = 0;
 
     if(flipper_format_rewind(ff) && flipper_format_read_string(ff, "Protocol", protocol)) {
         subghz_scene_receiver_info_read_uint32(ff, "Type", &type);
         subghz_scene_receiver_info_read_uint32(ff, "Rolling", &rolling);
+        subghz_scene_receiver_info_read_uint32(ff, "JLR", &jlr);
+        const char* map_name = jlr ? SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME : furi_string_get_cstr(protocol);
         subghz_custom_btn_configure_map(
-            furi_string_get_cstr(protocol),
+            map_name,
             type,
             rolling ? SUBGHZ_CUSTOM_BTN_PROTOCOL_ROLL : SUBGHZ_CUSTOM_BTN_PROTOCOL_NONE);
     } else {
@@ -86,7 +90,8 @@ static bool subghz_scene_receiver_info_prepare_custom_buttons(SubGhz* subghz) {
     furi_string_free(text);
 
     subghz_scene_receiver_info_configure_button_map(subghz_get_current_signal_data(subghz));
-    return subghz_custom_btn_is_allowed();
+    return subghz_custom_btn_is_allowed() ||
+           !strcmp(subghz_txrx_get_decoder(subghz->txrx)->protocol->name, "Honda Rollback");
 }
 
 static void subghz_scene_receiver_info_copy_history_to_transmitter(SubGhz* subghz) {
@@ -100,6 +105,11 @@ static void subghz_scene_receiver_info_copy_history_to_transmitter(SubGhz* subgh
     stream_copy_full(source_stream, dest_stream);
     stream_rewind(source_stream);
     stream_rewind(dest_stream);
+}
+
+static bool honda_history(SubGhz* subghz) {
+    return !subghz_current_signal_is_from_file(subghz) &&
+           !strcmp(subghz_txrx_get_decoder(subghz->txrx)->protocol->name, "Honda Rollback");
 }
 
 void subghz_scene_receiver_info_callback(GuiButtonType result, InputType type, void* context) {
@@ -117,7 +127,8 @@ void subghz_scene_receiver_info_callback(GuiButtonType result, InputType type, v
             subghz->view_dispatcher, SubGhzCustomEventSceneReceiverInfoSave);
     } else if((result == GuiButtonTypeLeft) && (type == InputTypeShort)) {
         view_dispatcher_send_custom_event(
-            subghz->view_dispatcher, SubGhzCustomEventSceneReceiverInfoBruteforceStart);
+            subghz->view_dispatcher, honda_history(subghz) ? SubGhzCustomEventHondaReview :
+                SubGhzCustomEventSceneReceiverInfoBruteforceStart);
     }
 }
 
@@ -218,15 +229,20 @@ void subghz_scene_receiver_info_draw_widget(SubGhz* subghz) {
         }
         // Removed static check
         bool show_send = subghz_txrx_protocol_is_transmittable(subghz->txrx, false);
+        const bool needs_epoch_sync = subghz_psa_bf_needs_epoch_sync(subghz);
         if(show_send) {
             FlipperFormat* ff = subghz_get_current_signal_data(subghz);
             const bool needs_hitag2 = ff && (fiat_v1_flipper_needs_hitag2_key(ff) ||
                                              renault_v1_flipper_needs_hitag2_key(ff));
+            const bool needs_jlr = ff && ford_v1_jlr_flipper_needs_key(ff);
             if(ff && (psa_bf_needs_bruteforce(ff, true) || hitag2_bf_needs_bruteforce(ff, true))) {
                 show_send = false;
             }
-            if(needs_hitag2) {
+            if(needs_hitag2 || needs_jlr) {
                 show_send = true;
+            }
+            if(needs_epoch_sync) {
+                show_send = false;
             }
         }
         if(show_send) {
@@ -237,11 +253,21 @@ void subghz_scene_receiver_info_draw_widget(SubGhz* subghz) {
                 subghz_scene_receiver_info_callback,
                 subghz);
         }
-        if(subghz_psa_bf_needs_bruteforce(subghz)) {
+        if(honda_history(subghz)) {
+            widget_add_button_element(subghz->widget, GuiButtonTypeLeft, "RB!",
+                                      subghz_scene_receiver_info_callback, subghz);
+        } else if(subghz_psa_bf_needs_bruteforce(subghz)) {
             widget_add_button_element(
                 subghz->widget,
                 GuiButtonTypeLeft,
                 "BF",
+                subghz_scene_receiver_info_callback,
+                subghz);
+        } else if(needs_epoch_sync) {
+            widget_add_button_element(
+                subghz->widget,
+                GuiButtonTypeLeft,
+                "Sync",
                 subghz_scene_receiver_info_callback,
                 subghz);
         }
@@ -273,6 +299,10 @@ void subghz_scene_receiver_info_on_enter(void* context) {
 bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event) {
     SubGhz* subghz = context;
     if(event.type == SceneManagerEventTypeCustom) {
+        if(event.event == SubGhzCustomEventHondaReview) {
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneHondaReview);
+            return true;
+        }
         if(event.event == SubGhzCustomEventSceneReceiverInfoTxStart) {
             if(!subghz_scene_receiver_info_update_parser(subghz)) {
                 return false;
@@ -281,6 +311,11 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
             if(!subghz_block_generic_global.hitag2_replay_only &&
                (fiat_v1_flipper_needs_hitag2_key(ff) || renault_v1_flipper_needs_hitag2_key(ff))) {
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneFiatV1Key);
+                return true;
+            }
+            if(!subghz_block_generic_global.hitag2_replay_only &&
+               ford_v1_jlr_flipper_needs_key(ff)) {
+                scene_manager_next_scene(subghz->scene_manager, SubGhzSceneJlrKey);
                 return true;
             }
             if(subghz_current_signal_is_from_file(subghz)) {
@@ -327,7 +362,8 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
         } else if(event.event == SubGhzCustomEventSceneReceiverInfoBruteforceStart) {
             subghz_psa_bf_start(subghz);
             return true;
-        } else if(event.event == SubGhzCustomEventSceneFiatV1KeyTxStart) {
+        } else if(event.event == SubGhzCustomEventSceneFiatV1KeyTxStart ||
+                  event.event == SubGhzCustomEventSceneJlrKeyTxStart) {
             view_dispatcher_send_custom_event(
                 subghz->view_dispatcher, SubGhzCustomEventSceneReceiverInfoTxStart);
             return true;

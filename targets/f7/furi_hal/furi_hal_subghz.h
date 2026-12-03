@@ -213,6 +213,8 @@ typedef void (*FuriHalSubGhzCaptureCallback)(bool level, uint32_t duration, void
  */
 void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void* context);
 
+void furi_hal_subghz_start_async_rx_raw(FuriHalSubGhzCaptureCallback callback, void* context);
+
 /** Disable signal timings capture Resets GPIO and TIM2
  */
 void furi_hal_subghz_stop_async_rx(void);

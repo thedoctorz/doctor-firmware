@@ -22,6 +22,7 @@ typedef enum {
     SubGhzTxRxStartTxStateErrorOnlyRx,
     SubGhzTxRxStartTxStateErrorParserOthers,
     SubGhzTxRxStartTxStateErrorNoMemory,
+    SubGhzTxRxStartTxStateErrorEncoderUnavailable,
 } SubGhzTxRxStartTxState;
 
 /**
@@ -496,6 +497,14 @@ bool subghz_txrx_get_debug_pin_state(SubGhzTxRx* instance);
 void subghz_txrx_reset_dynamic_and_custom_btns(SubGhzTxRx* instance);
 
 SubGhzReceiver* subghz_txrx_get_receiver(SubGhzTxRx* instance); // TODO use only in DecodeRaw
+
+/** Air decoded so far on a receive chain, ms. Read from a decoder callback it gives the end
+ * of the reported frame; used by the history duplicate window.
+ *
+ * @param instance Pointer to a SubGhzTxRx
+ * @param source   Dual RX source (0 = internal, 1 = external); ignored in single RX
+ */
+uint32_t subghz_txrx_get_air_time_ms(SubGhzTxRx* instance, uint8_t source);
 
 SubGhzEnvironment* subghz_txrx_get_environment(SubGhzTxRx* instance);
 

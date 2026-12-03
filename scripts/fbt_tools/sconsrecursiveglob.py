@@ -1,3 +1,4 @@
+import fnmatch
 import itertools
 
 import SCons
@@ -51,6 +52,21 @@ def GlobRecursive(env, pattern, node=".", exclude=[]):
     return results
 
 
+def _source_excluded(rel_path, excludes):
+    # GlobRecursive excludes match leaf names only, so "!helpers/protocol_support/emv"
+    # would never skip that tree. Also apply path-prefix / glob filters to the path
+    # relative to the GatherSources root.
+    name = rel_path.split("/")[-1]
+    for ex in excludes:
+        ex = ex.replace("\\", "/")
+        if has_glob_magic(ex):
+            if fnmatch.fnmatch(rel_path, ex) or fnmatch.fnmatch(name, ex):
+                return True
+        elif rel_path == ex or rel_path.startswith(ex + "/"):
+            return True
+    return False
+
+
 def GatherSources(env, sources_list, node="."):
     """Glob every include pattern in sources_list, minus its "!exclusions".
 
@@ -75,6 +91,15 @@ def GatherSources(env, sources_list, node="."):
         )
     )
     gathered_sources = list(dict.fromkeys(gathered_sources))
+    if exclude_sources:
+        root = env.Dir(node)
+        gathered_sources = [
+            src
+            for src in gathered_sources
+            if not _source_excluded(
+                src.get_path(root).replace("\\", "/"), exclude_sources
+            )
+        ]
     ## Debug
     # print(
     #     f"Gathered sources for {sources_list} from {node}: {list(f.path for f in gathered_sources)}"

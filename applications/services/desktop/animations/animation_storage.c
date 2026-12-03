@@ -5,6 +5,7 @@
 #include <core/dangerous_defines.h>
 #include <storage/storage.h>
 #include <gui/icon_i.h>
+#include <toolbox/compress_i.h>
 
 #include "animation_manager.h"
 #include "animation_storage.h"
@@ -289,7 +290,8 @@ static bool animation_storage_load_frames(
     FileInfo file_info;
     FuriString* filename;
     filename = furi_string_alloc();
-    size_t max_filesize = ROUND_UP_TO(width, 8) * height + 1;
+    const size_t bitmap_size = ROUND_UP_TO(width, 8) * height;
+    const size_t max_filesize = bitmap_size + 1;
 
     for(int i = 0; i < icon->frame_count; ++i) {
         frames_ok = false;
@@ -297,7 +299,7 @@ static bool animation_storage_load_frames(
 
         if(storage_common_stat(storage, furi_string_get_cstr(filename), &file_info) != FSE_OK)
             break;
-        if(file_info.size > max_filesize) {
+        if(!file_info.size || file_info.size > max_filesize) {
             FURI_LOG_E(
                 TAG,
                 "Filesize %llu, max: %zu (width %u, height %u)",
@@ -316,6 +318,12 @@ static bool animation_storage_load_frames(
         FURI_CONST_ASSIGN_PTR(icon->frames[i], malloc(file_info.size));
         if(storage_file_read(file, (void*)icon->frames[i], file_info.size) != file_info.size) {
             FURI_LOG_E(TAG, "Read failed: \'%s\'", furi_string_get_cstr(filename));
+            break;
+        }
+        const uint8_t* frame = icon->frames[i];
+        if((frame[0] && file_info.size < COMPRESS_ICON_HEADER_SIZE) ||
+           compress_icon_get_encoded_size(frame, bitmap_size) != file_info.size) {
+            FURI_LOG_E(TAG, "Invalid bitmap size: '%s'", furi_string_get_cstr(filename));
             break;
         }
         storage_file_close(file);

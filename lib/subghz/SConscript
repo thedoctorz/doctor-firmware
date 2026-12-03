@@ -38,6 +38,7 @@ env.Append(
 
 libenv = env.Clone(FW_LIB_NAME="subghz")
 libenv.ApplyLibFlags()
+libenv.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
 
 sources = libenv.GlobRecursive("*.c*")
 

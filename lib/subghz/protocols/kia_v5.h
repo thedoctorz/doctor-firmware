@@ -12,12 +12,10 @@ extern const SubGhzProtocolEncoder subghz_protocol_kia_v5_encoder;
 extern const SubGhzProtocol subghz_protocol_kia_v5;
 
 uint8_t subghz_protocol_decoder_kia_v5_get_hash_data(void* context);
-void subghz_protocol_encoder_kia_v5_free(void* context);
 void subghz_protocol_encoder_kia_v5_stop(void* context);
 LevelDuration subghz_protocol_encoder_kia_v5_yield(void* context);
 
 void* subghz_protocol_decoder_kia_v5_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_kia_v5_free(void* context);
 void subghz_protocol_decoder_kia_v5_reset(void* context);
 void subghz_protocol_decoder_kia_v5_feed(void* context, bool level, uint32_t duration);
 SubGhzProtocolStatus subghz_protocol_decoder_kia_v5_serialize(

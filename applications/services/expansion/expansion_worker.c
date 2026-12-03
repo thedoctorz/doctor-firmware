@@ -193,15 +193,15 @@ static void expansion_worker_rpc_send_callback(void* context, uint8_t* data, siz
 static bool expansion_worker_rpc_session_open(ExpansionWorker* instance) {
     Rpc* rpc = furi_record_open(RECORD_RPC);
     instance->rpc_session = rpc_session_open(rpc, RpcOwnerUart);
-
-    if(instance->rpc_session) {
-        instance->tx_semaphore = furi_semaphore_alloc(1, 1);
-        rpc_session_set_context(instance->rpc_session, instance);
-        rpc_session_set_send_bytes_callback(
-            instance->rpc_session, expansion_worker_rpc_send_callback);
+    if(!instance->rpc_session) {
+        furi_record_close(RECORD_RPC);
+        return false;
     }
 
-    return instance->rpc_session != NULL;
+    instance->tx_semaphore = furi_semaphore_alloc(1, 1);
+    rpc_session_set_context(instance->rpc_session, instance);
+    rpc_session_set_send_bytes_callback(instance->rpc_session, expansion_worker_rpc_send_callback);
+    return true;
 }
 
 static void expansion_worker_rpc_session_close(ExpansionWorker* instance) {

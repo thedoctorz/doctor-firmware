@@ -87,7 +87,7 @@ void* subghz_protocol_encoder_power_smart_alloc(SubGhzEnvironment* environment) 
         sizeof(SubGhzProtocolEncoderPowerSmart),
         &subghz_protocol_power_smart,
         3,
-        1040);
+        1040); // worst case 1025 on an all zero key
 }
 
 static LevelDuration

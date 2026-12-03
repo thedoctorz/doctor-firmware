@@ -52,7 +52,6 @@ void subghz_protocol_encoder_star_line_stop(void* context);
  * @param context Pointer to a SubGhzProtocolEncoderStarLine instance
  * @return LevelDuration
  */
-LevelDuration subghz_protocol_encoder_star_line_yield(void* context);
 
 /**
  * Allocate SubGhzProtocolDecoderStarLine.
@@ -86,7 +85,6 @@ void subghz_protocol_decoder_star_line_feed(void* context, bool level, uint32_t 
  * @param context Pointer to a SubGhzProtocolDecoderStarLine instance
  * @return hash Hash sum
  */
-uint8_t subghz_protocol_decoder_star_line_get_hash_data(void* context);
 
 /**
  * Serialize data SubGhzProtocolDecoderStarLine.

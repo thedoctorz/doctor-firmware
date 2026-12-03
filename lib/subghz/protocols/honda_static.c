@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "honda_static.h"
+#include "common.h"
 
 #include "../blocks/custom_btn_i.h"
 #include "../blocks/decoder.h"
@@ -140,6 +142,8 @@ struct SubGhzProtocolEncoderHondaStatic {
     HondaStaticFields decoded;
     uint8_t tx_button;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderHondaStatic);
 static void honda_static_decoder_commit(
     SubGhzProtocolDecoderHondaStatic* instance,
     const HondaStaticFields* decoded);
@@ -518,7 +522,7 @@ static void honda_static_build_upload(SubGhzProtocolEncoderHondaStatic* instance
 
 const SubGhzProtocolDecoder subghz_protocol_honda_static_decoder = {
     .alloc = subghz_protocol_decoder_honda_static_alloc,
-    .free = subghz_protocol_decoder_honda_static_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_honda_static_feed,
     .reset = subghz_protocol_decoder_honda_static_reset,
     .get_hash_data = subghz_protocol_decoder_honda_static_get_hash_data,
@@ -529,7 +533,7 @@ const SubGhzProtocolDecoder subghz_protocol_honda_static_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_honda_static_encoder = {
     .alloc = subghz_protocol_encoder_honda_static_alloc,
-    .free = subghz_protocol_encoder_honda_static_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_honda_static_deserialize,
     .stop = subghz_protocol_encoder_honda_static_stop,
     .yield = subghz_protocol_encoder_honda_static_yield,
@@ -561,13 +565,6 @@ void* subghz_protocol_encoder_honda_static_alloc(SubGhzEnvironment* environment)
     return instance;
 }
 
-void subghz_protocol_encoder_honda_static_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderHondaStatic* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_honda_static_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderHondaStatic* instance = context;
@@ -595,8 +592,7 @@ LevelDuration subghz_protocol_encoder_honda_static_yield(void* context) {
     return ret;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_honda_static_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(honda_static)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
 
     SubGhzProtocolEncoderHondaStatic* instance = context;
@@ -664,11 +660,6 @@ void* subghz_protocol_decoder_honda_static_alloc(SubGhzEnvironment* environment)
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_honda_static_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_honda_static_reset(void* context) {

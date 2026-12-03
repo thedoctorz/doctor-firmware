@@ -286,7 +286,7 @@ void subghz_protocol_decoder_hollarm_feed(void* context, bool level, volatile ui
     switch(instance->decoder.parser_step) {
     case HollarmDecoderStepReset:
         if((!level) && (DURATION_DIFF(duration, subghz_protocol_hollarm_const.te_short * 12) <
-                        subghz_protocol_hollarm_const.te_delta)) {
+                        subghz_protocol_hollarm_const.te_delta * 2)) {
             instance->decoder.decode_data = 0;
             instance->decoder.decode_count_bit = 0;
             instance->decoder.parser_step = HollarmDecoderStepSaveDuration;
@@ -338,17 +338,20 @@ void subghz_protocol_decoder_hollarm_feed(void* context, bool level, volatile ui
                                       ((instance->generic.data >> 16) & 0xFF) +
                                       ((instance->generic.data >> 8) & 0xFF);
 
-                    if((bytesum != (instance->generic.data & 0xFF)) ||
-                       subghz_protocol_blocks_key_is_degenerate(instance->generic.data, 40)) {
+                    if(bytesum != (instance->generic.data & 0xFF)) {
                         instance->generic.data = 0;
                         instance->generic.data_count_bit = 0;
-                    } else if(instance->base.callback) {
-                        instance->base.callback(&instance->base, instance->base.context);
+                        instance->decoder.decode_data = 0;
+                        instance->decoder.decode_count_bit = 0;
+                        instance->decoder.parser_step = HollarmDecoderStepReset;
+                        break;
                     }
+                    if(instance->base.callback)
+                        instance->base.callback(&instance->base, instance->base.context);
                 }
                 instance->decoder.decode_data = 0;
                 instance->decoder.decode_count_bit = 0;
-                instance->decoder.parser_step = HollarmDecoderStepSaveDuration;
+                instance->decoder.parser_step = HollarmDecoderStepReset;
             } else {
                 instance->decoder.parser_step = HollarmDecoderStepReset;
             }

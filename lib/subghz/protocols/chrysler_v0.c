@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "chrysler_v0.h"
+#include "common.h"
 
 #include "../blocks/custom_btn_i.h"
 #include "../blocks/decoder.h"
@@ -83,6 +85,8 @@ struct SubGhzProtocolEncoderChrysler_V0 {
     uint16_t data_2;
     uint8_t seed;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderChrysler_V0);
 
 static void chrysler_v0_u64_to_bytes_be(uint64_t data, uint8_t bytes[8]) {
     for(size_t i = 0; i < 8; i++) {
@@ -362,7 +366,7 @@ static size_t chrysler_v0_build_upload(
 
 const SubGhzProtocolDecoder subghz_protocol_chrysler_v0_decoder = {
     .alloc = subghz_protocol_decoder_chrysler_v0_alloc,
-    .free = subghz_protocol_decoder_chrysler_v0_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_chrysler_v0_feed,
     .reset = subghz_protocol_decoder_chrysler_v0_reset,
     .get_hash_data = chrysler_v0_decoder_get_hash_data,
@@ -373,7 +377,7 @@ const SubGhzProtocolDecoder subghz_protocol_chrysler_v0_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_chrysler_v0_encoder = {
     .alloc = subghz_protocol_encoder_chrysler_v0_alloc,
-    .free = subghz_protocol_encoder_chrysler_v0_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_chrysler_v0_deserialize,
     .stop = subghz_protocol_encoder_chrysler_v0_stop,
     .yield = subghz_protocol_encoder_chrysler_v0_yield,
@@ -406,13 +410,6 @@ void* subghz_protocol_encoder_chrysler_v0_alloc(SubGhzEnvironment* environment) 
     return instance;
 }
 
-void subghz_protocol_encoder_chrysler_v0_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderChrysler_V0* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_chrysler_v0_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderChrysler_V0* instance = context;
@@ -440,8 +437,7 @@ LevelDuration subghz_protocol_encoder_chrysler_v0_yield(void* context) {
     return ret;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_chrysler_v0_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(chrysler_v0)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
 
     SubGhzProtocolEncoderChrysler_V0* instance = context;
@@ -592,11 +588,6 @@ void* subghz_protocol_decoder_chrysler_v0_alloc(SubGhzEnvironment* environment) 
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_chrysler_v0_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_chrysler_v0_reset(void* context) {

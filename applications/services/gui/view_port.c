@@ -6,6 +6,8 @@
 #include "gui.h"
 #include "gui_i.h"
 
+#define TAG "ViewPort"
+
 _Static_assert(ViewPortOrientationMAX == 4, "Incorrect ViewPortOrientation count");
 _Static_assert(
     (ViewPortOrientationHorizontal == 0 && ViewPortOrientationHorizontalFlip == 1 &&
@@ -92,6 +94,7 @@ ViewPort* view_port_alloc(void) {
     ViewPort* view_port = malloc(sizeof(ViewPort));
     view_port->orientation = ViewPortOrientationHorizontal;
     view_port->is_enabled = true;
+    view_port->was_drawn = true;
     view_port->mutex = furi_mutex_alloc(FuriMutexTypeRecursive);
     return view_port;
 }
@@ -176,17 +179,16 @@ void view_port_input_callback_set(
 void view_port_update(ViewPort* view_port) {
     furi_check(view_port);
 
-    Gui* gui = NULL;
-    bool enabled = false;
-    if(furi_mutex_acquire(view_port->mutex, 2) == FuriStatusOk) {
-        gui = view_port->gui;
-        enabled = view_port->is_enabled;
-        furi_mutex_release(view_port->mutex);
-    } else {
-        gui = view_port->gui;
-        enabled = view_port->is_enabled;
+    const bool locked = furi_mutex_acquire(view_port->mutex, 2) == FuriStatusOk;
+    if(!locked) {
+        FURI_LOG_W(TAG, "ViewPort lockup: see %s:%d", __FILE__, __LINE__ - 4);
     }
-    if(gui && enabled) gui_update(gui);
+
+    Gui* gui = view_port->gui;
+    const bool request = gui && view_port->is_enabled && (!locked || view_port->was_drawn);
+    if(request) view_port->was_drawn = false;
+    if(locked) furi_mutex_release(view_port->mutex);
+    if(request) gui_update(gui);
 }
 
 void view_port_gui_set(ViewPort* view_port, Gui* gui) {
@@ -213,6 +215,9 @@ void view_port_draw(ViewPort* view_port, Canvas* canvas) {
     if(callback) {
         view_port_setup_canvas_orientation(view_port, canvas);
     }
+
+    view_port->was_drawn = true;
+
     furi_mutex_release(view_port->mutex);
 
     if(callback) {

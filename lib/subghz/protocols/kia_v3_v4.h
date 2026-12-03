@@ -8,9 +8,7 @@ extern const SubGhzProtocol subghz_protocol_kia_v3_v4;
 
 // Decoder functions
 uint8_t subghz_protocol_decoder_kia_v3_v4_get_hash_data(void* context);
-void subghz_protocol_encoder_kia_v3_v4_free(void* context);
 void* subghz_protocol_decoder_kia_v3_v4_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_kia_v3_v4_free(void* context);
 void subghz_protocol_decoder_kia_v3_v4_reset(void* context);
 void subghz_protocol_decoder_kia_v3_v4_feed(void* context, bool level, uint32_t duration);
 SubGhzProtocolStatus subghz_protocol_decoder_kia_v3_v4_serialize(

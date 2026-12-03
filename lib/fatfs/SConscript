@@ -3,6 +3,9 @@ Import("env")
 
 libenv = env.Clone(FW_LIB_NAME="fatfs")
 libenv.ApplyLibFlags()
+# Flash budget: LTO (fat objects, so non-LTO links still work), as lib/subghz does.
+if libenv["FIRMWARE_BUILD_CFG"] != "updater":
+    libenv.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
 
 
 sources = ["option/unicode.c"]

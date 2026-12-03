@@ -382,18 +382,19 @@ static StorageAnimation*
         }
     }
 
-    uint32_t lucky_number = furi_hal_random_get() % whole_weight;
-    uint32_t weight = 0;
-
     StorageAnimation* selected = NULL;
-    for
-        M_EACH(item, animation_list, StorageAnimationList_t) {
-            if(lucky_number < weight) {
-                break;
+    if(whole_weight) {
+        uint32_t lucky_number = furi_hal_random_get() % whole_weight;
+        uint32_t weight = 0;
+        for
+            M_EACH(item, animation_list, StorageAnimationList_t) {
+                weight += animation_storage_get_meta(*item)->weight;
+                if(lucky_number < weight) {
+                    selected = *item;
+                    break;
+                }
             }
-            weight += animation_storage_get_meta(*item)->weight;
-            selected = *item;
-        }
+    }
 
     for
         M_EACH(item, animation_list, StorageAnimationList_t) {
@@ -405,10 +406,12 @@ static StorageAnimation*
     StorageAnimationList_clear(animation_list);
 
     /* cache animation, if failed - choose reliable animation */
-    if(!animation_storage_get_bubble_animation(selected)) {
+    if(selected && !animation_storage_get_bubble_animation(selected)) {
         const char* name = animation_storage_get_meta(selected)->name;
         FURI_LOG_E(TAG, "Can't upload animation described in manifest: \'%s\'", name);
         animation_storage_free_storage_animation(&selected);
+    }
+    if(!selected) {
         selected = animation_storage_find_animation(HARDCODED_ANIMATION_NAME);
     }
 
@@ -503,6 +506,8 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
                         furi_timer_start(
                             animation_manager->idle_animation_timer, animation->duration * 1000);
                     }
+                } else {
+                    animation_storage_free_storage_animation(&restore_animation);
                 }
             } else {
                 FURI_LOG_E(

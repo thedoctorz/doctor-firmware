@@ -22,6 +22,8 @@
 #define HITAG2_HOP_FIELD            "Hop"
 #define HITAG2_BF_PROGRESS_INTERVAL 0x400U
 #define HITAG2_BF_CANDIDATES        0x40000U
+#define HITAG2_HELL_EPOCH_SPAN      0x40000U
+#define HITAG2_EPOCH_SPAN_FAST      0x100U
 
 bool fiat_v1_button_valid(uint8_t button);
 

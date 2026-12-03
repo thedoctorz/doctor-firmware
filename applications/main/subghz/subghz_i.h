@@ -6,6 +6,7 @@
 #include "subghz.h"
 #include "views/receiver.h"
 #include "views/transmitter.h"
+#include "views/honda_seq.h"
 #include "views/subghz_read_raw.h"
 
 #include <gui/gui.h>
@@ -75,6 +76,7 @@ struct SubGhz {
 
     SubGhzViewReceiver* subghz_receiver;
     SubGhzViewTransmitter* subghz_transmitter;
+    SubGhzViewHondaSeq* subghz_honda_seq;
     VariableItemList* variable_item_list;
     VariableItemList* protocol_list;
 
@@ -106,6 +108,15 @@ struct SubGhz {
     PluginManager* freq_analyzer_plugin_manager;
     const SubGhzFrequencyAnalyzerPlugin* freq_analyzer_plugin;
 
+    struct {
+        uint16_t rows[5];
+        uint8_t count;
+        bool sequence;
+        char summary[96];
+        uint8_t commands[5];
+        uint8_t command_count;
+        bool save_sequence;
+    } honda_review;
     uint16_t idx_menu_chosen;
     SubGhzLoadTypeFile load_type_file;
     uint8_t tx_power;
@@ -123,6 +134,7 @@ struct SubGhz {
     bool receiver_settings_dirty;
 
     uint16_t rx_presented;
+    uint8_t rx_list_owner;
 
     uint16_t rx_autosaved;
 
@@ -131,12 +143,22 @@ struct SubGhz {
     SubGhzScenePlugin add_manually_plugin;
     SubGhzScenePlugin clean_dupes_plugin;
     SubGhzScenePlugin settings_manager_plugin;
+    SubGhzScenePlugin settings_plugin;
 };
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+void subghz_views_release_idle(SubGhz* subghz);
+void subghz_ensure_transmitter(SubGhz* subghz);
+void subghz_ensure_read_raw(SubGhz* subghz);
+void subghz_ensure_byte_input(SubGhz* subghz);
+void subghz_ensure_number_input(SubGhz* subghz);
+void subghz_ensure_text_input(SubGhz* subghz);
+void subghz_ensure_honda_seq(SubGhz* subghz);
+void subghz_ensure_variable_item_list(SubGhz* subghz);
+void subghz_ensure_protocol_list(SubGhz* subghz);
 void subghz_blink_start(SubGhz* subghz);
 void subghz_blink_stop(SubGhz* subghz);
 

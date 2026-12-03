@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "ford_v2.h"
+#include "common.h"
 
 #include "../blocks/const.h"
 #include "../blocks/custom_btn_i.h"
@@ -136,6 +138,8 @@ typedef struct SubGhzProtocolEncoderFordV2 {
     uint64_t extra_data;
     uint8_t raw_bytes[FORD_V2_DATA_BYTES];
 } SubGhzProtocolEncoderFordV2;
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderFordV2);
 
 static void ford_v2_decoder_manchester_feed_event(
     SubGhzProtocolDecoderFordV2* instance,
@@ -560,15 +564,7 @@ void* subghz_protocol_encoder_ford_v2_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_ford_v2_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderFordV2* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
-SubGhzProtocolStatus
-    subghz_protocol_encoder_ford_v2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(ford_v2)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderFordV2* instance = context;
 
@@ -639,12 +635,6 @@ SubGhzProtocolStatus
     return ret;
 }
 
-void subghz_protocol_encoder_ford_v2_stop(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderFordV2* instance = context;
-    instance->encoder.is_running = false;
-}
-
 LevelDuration subghz_protocol_encoder_ford_v2_yield(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderFordV2* instance = context;
@@ -673,11 +663,6 @@ void* subghz_protocol_decoder_ford_v2_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_ford_v2_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_ford_v2_reset(void* context) {
@@ -895,7 +880,7 @@ void subghz_protocol_decoder_ford_v2_get_string(void* context, FuriString* outpu
 
 const SubGhzProtocolDecoder subghz_protocol_ford_v2_decoder = {
     .alloc = subghz_protocol_decoder_ford_v2_alloc,
-    .free = subghz_protocol_decoder_ford_v2_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_ford_v2_feed,
     .reset = subghz_protocol_decoder_ford_v2_reset,
     .get_hash_data = subghz_protocol_decoder_ford_v2_get_hash_data,
@@ -906,9 +891,9 @@ const SubGhzProtocolDecoder subghz_protocol_ford_v2_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_ford_v2_encoder = {
     .alloc = subghz_protocol_encoder_ford_v2_alloc,
-    .free = subghz_protocol_encoder_ford_v2_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_ford_v2_deserialize,
-    .stop = subghz_protocol_encoder_ford_v2_stop,
+    .stop = subghz_protocol_encoder_common_stop,
     .yield = subghz_protocol_encoder_ford_v2_yield,
 };
 

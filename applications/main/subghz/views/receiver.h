@@ -75,10 +75,9 @@ void subghz_view_receiver_add_data_progress(
 
 void subghz_view_receiver_add_item_to_menu(
     SubGhzViewReceiver* subghz_receiver,
-    const char* name,
-    const char* time,
-    uint8_t type,
-    SubGhzHistoryButtonIcon button_icon);
+    SubGhzHistory* history,
+    uint16_t index,
+    const char* prefix);
 
 uint16_t subghz_view_receiver_get_idx_menu(SubGhzViewReceiver* subghz_receiver);
 
@@ -93,6 +92,10 @@ void subghz_view_receiver_enable_draw_callback(SubGhzViewReceiver* subghz_receiv
 void subghz_view_receiver_disable_draw_callback(SubGhzViewReceiver* subghz_receiver);
 
 void subghz_view_receiver_exit(void* context);
+
+void subghz_view_receiver_exit_keep_items(void* context);
+
+uint16_t subghz_view_receiver_get_item_count(SubGhzViewReceiver* subghz_receiver);
 
 void subghz_view_receiver_set_raw_rx_tx(
     SubGhzViewReceiver* receiver, bool enabled, bool transmitting, const char* filename);

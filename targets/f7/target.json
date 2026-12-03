@@ -53,7 +53,6 @@
         "furi_hal_ibutton.h"
     ],
     "excluded_modules": [
-        "lfrfid",
         "ibutton",
         "one_wire",
         "mjs",

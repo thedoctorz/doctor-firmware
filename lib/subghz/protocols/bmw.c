@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "bmw.h"
+#include "common.h"
 
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -74,6 +76,8 @@ struct SubGhzProtocolEncoderBMW {
     SubGhzBlockGeneric generic;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderBMW);
+
 const SubGhzProtocolDecoder subghz_protocol_bmw_decoder = {
     .alloc = subghz_protocol_decoder_bmw_alloc,
     .free = subghz_protocol_decoder_bmw_free,
@@ -87,7 +91,7 @@ const SubGhzProtocolDecoder subghz_protocol_bmw_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_bmw_encoder = {
     .alloc = subghz_protocol_encoder_bmw_alloc,
-    .free = subghz_protocol_encoder_bmw_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_bmw_deserialize,
     .stop = subghz_protocol_encoder_bmw_stop,
     .yield = subghz_protocol_encoder_bmw_yield,
@@ -264,15 +268,7 @@ void* subghz_protocol_encoder_bmw_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_bmw_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderBMW* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
-SubGhzProtocolStatus
-    subghz_protocol_encoder_bmw_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(bmw)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderBMW* instance = context;
     SubGhzProtocolStatus ret =

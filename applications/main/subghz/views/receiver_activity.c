@@ -38,37 +38,31 @@ void subghz_receiver_activity_draw(
     if(height < 4) return;
     const int bottom = top + height - 1;
     const int baseline = bottom - 2;
-    const SubGhzActivityBucket* previous = NULL;
     int previous_y = 0;
     for(unsigned x = 0; x < SUBGHZ_ACTIVITY_COLUMNS; ++x) {
-        const SubGhzActivityBucket* bucket =
-            &history->buckets[(history->next + x) % SUBGHZ_ACTIVITY_COLUMNS];
+        const SubGhzActivityColumn* column =
+            &history->columns[(history->next + x) % SUBGHZ_ACTIVITY_COLUMNS];
         canvas_set_color(canvas, ColorBlack);
-        if(bucket->flags & SubGhzActivityDecoded) {
+        if(column->flags & SubGhzActivityDecoded) {
             canvas_draw_line(canvas, x, bottom - 1, x, bottom);
         }
-        if(!(bucket->flags & SubGhzActivityValid)) {
-            previous = NULL;
+        if(!(column->flags & SubGhzActivityValid)) {
             continue;
         }
-        const int y = subghz_receiver_activity_y(bucket->peak, top, baseline);
+        const int y = subghz_receiver_activity_y(-column->peak_attenuation, top, baseline);
         subghz_receiver_activity_draw_fill(canvas, x, y, baseline);
-        if(bucket->flags & SubGhzActivityBackground && (x % 4) < 2) {
-            const int floor_y = subghz_receiver_activity_y(bucket->background, top, baseline);
+        if(column->flags & SubGhzActivityBackground && (x % 4) < 2) {
+            const int floor_y = subghz_receiver_activity_y(-column->background_attenuation, top, baseline);
             canvas_set_color(canvas, ColorWhite);
             if(floor_y > y + 1) canvas_draw_dot(canvas, x, floor_y - 1);
             if(floor_y < baseline) canvas_draw_dot(canvas, x, floor_y + 1);
             canvas_set_color(canvas, ColorBlack);
             canvas_draw_dot(canvas, x, floor_y);
         }
-        const bool joined = previous && previous->context == bucket->context &&
-                            !((previous->flags | bucket->flags) & SubGhzActivityBreak) &&
-                            (uint32_t)(bucket->at_ms - previous->at_ms) ==
-                                SUBGHZ_ACTIVITY_BUCKET_MS;
+        const bool joined = x > 0 && (column->flags & SubGhzActivityJoined);
         subghz_receiver_activity_draw_stroke(canvas, x, y, baseline, joined ? previous_y : -1);
-        if(bucket->peak > -60) canvas_draw_dot(canvas, x, top + 1);
-        if(bucket->peak < -240) canvas_draw_dot(canvas, x, baseline - 1);
-        previous = bucket;
+        if(column->peak_attenuation < 60) canvas_draw_dot(canvas, x, top + 1);
+        if(column->peak_attenuation > 240) canvas_draw_dot(canvas, x, baseline - 1);
         previous_y = y;
     }
     canvas_set_color(canvas, ColorBlack);

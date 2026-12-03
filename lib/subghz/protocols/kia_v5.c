@@ -1,4 +1,5 @@
 #include "kia_v5.h"
+#include "common.h"
 #include "aes_common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -366,6 +367,8 @@ struct SubGhzProtocolEncoderKiaV5 {
     uint8_t replay_crc;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKiaV5);
+
 #define KIA_V5_PREAMBLE_PAIRS 200U
 #define KIA_V5_SYNC_ENTRIES   4U
 #define KIA_V5_DATA_BITS      64U
@@ -380,23 +383,11 @@ typedef enum {
     KiaV5DecoderStepData,
 } KiaV5DecoderStep;
 
-void subghz_protocol_decoder_kia_v5_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
 uint8_t subghz_protocol_decoder_kia_v5_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderKiaV5* instance = context;
     return subghz_protocol_blocks_get_hash_data(
         &instance->decoder, (instance->decoder.decode_count_bit / 8U) + 1U);
-}
-
-void subghz_protocol_encoder_kia_v5_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKiaV5* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
 }
 
 void subghz_protocol_encoder_kia_v5_stop(void* context) {
@@ -423,7 +414,7 @@ LevelDuration subghz_protocol_encoder_kia_v5_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v5_decoder = {
     .alloc = subghz_protocol_decoder_kia_v5_alloc,
-    .free = subghz_protocol_decoder_kia_v5_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_kia_v5_feed,
     .reset = subghz_protocol_decoder_kia_v5_reset,
     .get_hash_data = subghz_protocol_decoder_kia_v5_get_hash_data,
@@ -434,7 +425,7 @@ const SubGhzProtocolDecoder subghz_protocol_kia_v5_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v5_encoder = {
     .alloc = subghz_protocol_encoder_kia_v5_alloc,
-    .free = subghz_protocol_encoder_kia_v5_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_kia_v5_deserialize,
     .stop = subghz_protocol_encoder_kia_v5_stop,
     .yield = subghz_protocol_encoder_kia_v5_yield,

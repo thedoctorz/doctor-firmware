@@ -21,11 +21,9 @@ extern const SubGhzProtocolEncoder subghz_protocol_kia_v6_encoder;
 extern const SubGhzProtocol subghz_protocol_kia_v6;
 
 // Decoder functions
-void subghz_protocol_encoder_kia_v6_free(void* context);
 void subghz_protocol_encoder_kia_v6_stop(void* context);
 LevelDuration subghz_protocol_encoder_kia_v6_yield(void* context);
 void* subghz_protocol_decoder_kia_v6_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_kia_v6_free(void* context);
 void subghz_protocol_decoder_kia_v6_reset(void* context);
 void subghz_protocol_decoder_kia_v6_feed(void* context, bool level, uint32_t duration);
 uint8_t subghz_protocol_decoder_kia_v6_get_hash_data(void* context);

@@ -26,3 +26,9 @@ SubGhzProtocolStatus subghz_protocol_decoder_toyota_serialize(
 SubGhzProtocolStatus
     subghz_protocol_decoder_toyota_deserialize(void* context, FlipperFormat* flipper_format);
 void subghz_protocol_decoder_toyota_get_string(void* context, FuriString* output);
+
+bool subghz_protocol_encoder_toyota_get_upload_view(
+    void* context,
+    const LevelDuration** upload,
+    size_t* size);
+

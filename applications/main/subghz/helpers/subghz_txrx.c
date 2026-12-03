@@ -1,6 +1,8 @@
 #include "subghz_txrx_i.h" // IWYU pragma: keep
 
 #include <lib/subghz/protocols/protocol_items.h>
+#include <lib/subghz/protocols/raw_i.h>
+#include <lib/subghz/receiver_i.h>
 #include <applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h>
 #include <applications/drivers/subghz/si4463_ext/si4463_ext_interconnect.h>
 #include <lib/subghz/devices/cc1101_int/cc1101_int_interconnect.h>
@@ -9,6 +11,7 @@
 #include <lib/subghz/blocks/custom_btn.h>
 #include <lib/drivers/cc1101_regs.h>
 #include <math.h>
+#include <lib/subghz/captured_press.h>
 #include <furi_hal_gpio.h>
 #include <furi_hal_cortex.h>
 #include <power/power_service/power.h>
@@ -122,6 +125,15 @@ static void subghz_txrx_capture_tap(bool level, uint32_t duration, void* context
     subghz_worker_rx_callback(level, duration, instance->worker);
 }
 
+static void subghz_txrx_capture_start(SubGhzTxRx* instance) {
+    if(instance->raw_recording &&
+       instance->radio_device_type != SubGhzRadioDeviceTypeExternalCC1101) {
+        subghz_devices_start_async_rx_raw(instance->radio_device, subghz_txrx_capture_tap, instance);
+    } else {
+        subghz_devices_start_async_rx(instance->radio_device, subghz_txrx_capture_tap, instance);
+    }
+}
+
 static void subghz_txrx_hopper_activity_reset(SubGhzTxRx* instance) {
     instance->hopper_act_edges = 0;
     instance->hopper_act_match = 0;
@@ -218,7 +230,12 @@ static void subghz_txrx_commit_rx_preset(SubGhzTxRx* instance) {
 }
 
 static void subghz_txrx_worker_reset(void* context) {
-    subghz_receiver_reset(((SubGhzTxRx*)context)->receiver);
+    SubGhzTxRx* instance = context;
+    if(instance->raw_recording && instance->decoder_result &&
+       instance->decoder_result->protocol == &subghz_protocol_raw) {
+        subghz_protocol_raw_recording_mark_gap((void*)instance->decoder_result);
+    }
+    subghz_receiver_reset(instance->receiver);
 }
 
 static void subghz_txrx_worker_rssi(void* context) {
@@ -228,7 +245,19 @@ static void subghz_txrx_worker_rssi(void* context) {
 }
 
 static void subghz_txrx_worker_decode(void* context, bool level, uint32_t duration) {
-    subghz_receiver_decode(((SubGhzTxRx*)context)->receiver, level, duration);
+    SubGhzTxRx* instance = context;
+    subghz_receiver_decode(instance->receiver, level, duration);
+    instance->air_time_us += duration;
+}
+
+uint32_t subghz_txrx_get_air_time_ms(SubGhzTxRx* instance, uint8_t source) {
+    furi_assert(instance);
+    if(instance->dual_active) {
+        return (uint32_t)((source ? instance->dual_chain_ext.air_time_us :
+                                    instance->dual_chain_int.air_time_us) /
+                          1000);
+    }
+    return (uint32_t)(instance->air_time_us / 1000);
 }
 
 static void subghz_txrx_barrier_callback(void* context, uint32_t payload) {
@@ -346,6 +375,7 @@ SubGhzTxRx* subghz_txrx_alloc(void) {
     instance->radio_power_acquired = false;
     instance->radio_power_was_requested = false;
     instance->bin_raw_enabled = false;
+    instance->raw_recording = false;
     instance->activity = NULL;
     instance->history = NULL;
     instance->decoder_result = NULL;
@@ -662,10 +692,6 @@ static void subghz_txrx_worker_bind_receiver(SubGhzTxRx* instance) {
     subghz_worker_set_context(instance->worker, instance);
 }
 
-static void subghz_txrx_raw_gate_overrun(void* context) {
-    subghz_receiver_reset(((SubGhzTxRx*)context)->receiver);
-}
-
 static void subghz_txrx_raw_gate_barrier(void* context, uint32_t payload) {
     subghz_txrx_barrier_callback(context, payload);
 }
@@ -755,7 +781,7 @@ static void subghz_txrx_raw_gate_pair(void* context, bool level, uint32_t durati
 }
 
 static void subghz_txrx_worker_bind_raw_gate(SubGhzTxRx* instance) {
-    subghz_worker_set_overrun_callback(instance->worker, subghz_txrx_raw_gate_overrun);
+    subghz_worker_set_overrun_callback(instance->worker, subghz_txrx_worker_reset);
     subghz_worker_set_pair_callback(instance->worker, subghz_txrx_raw_gate_pair);
     subghz_worker_set_barrier_callback(instance->worker, subghz_txrx_raw_gate_barrier);
     subghz_worker_set_context(instance->worker, instance);
@@ -804,6 +830,8 @@ static uint32_t subghz_txrx_rx(SubGhzTxRx* instance, uint32_t frequency) {
     instance->receiver_session_gate |= SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 |
                                        SubGhzProtocolFlag_868;
     subghz_receiver_prepare_session(instance->receiver, instance->receiver_session_gate);
+    if(!subghz_receiver_prepare_bin_raw(instance->receiver))
+        FURI_LOG_W(TAG, "BinRAW workspace unavailable at RX start");
     subghz_txrx_commit_rx_preset(instance);
     subghz_receiver_set_gate(
         instance->receiver, subghz_txrx_gate_mask(frequency, instance->preset->data));
@@ -820,7 +848,7 @@ static uint32_t subghz_txrx_rx(SubGhzTxRx* instance, uint32_t frequency) {
     subghz_worker_set_tick_callback(
         instance->worker, instance->bin_raw_enabled ? subghz_txrx_worker_rssi : NULL);
     subghz_worker_start(instance->worker);
-    subghz_devices_start_async_rx(instance->radio_device, subghz_txrx_capture_tap, instance);
+    subghz_txrx_capture_start(instance);
     FURI_LOG_D(
         TAG,
         "RX started device=%s heap=%zu amp_control=%u",
@@ -875,7 +903,14 @@ static bool subghz_txrx_tx(SubGhzTxRx* instance, uint32_t frequency) {
     subghz_devices_idle(instance->radio_device);
     subghz_devices_set_frequency(instance->radio_device, frequency);
 
-    bool ret = subghz_devices_set_tx(instance->radio_device);
+    const LevelDuration* press_data;
+    size_t press_count;
+    const bool gated = instance->transmitter && subghz_captured_press_get(
+        subghz_transmitter_yield, instance->transmitter, &press_data, &press_count);
+    const char* device_name = subghz_devices_get_name(instance->radio_device);
+    if(gated && strcmp(device_name, SUBGHZ_DEVICE_CC1101_INT_NAME) &&
+       strcmp(device_name, SUBGHZ_DEVICE_CC1101_EXT_NAME)) return false;
+    bool ret = gated || subghz_devices_set_tx(instance->radio_device);
     if(ret) {
         subghz_txrx_speaker_on(instance);
         instance->txrx_state = SubGhzTxRxStateTx;
@@ -888,6 +923,7 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
     furi_assert(instance);
     furi_assert(flipper_format);
 
+    const bool from_rx = instance->txrx_state == SubGhzTxRxStateRx;
     subghz_txrx_stop(instance);
 
     instance->tx_from_internal_fff = (flipper_format == instance->fff_data);
@@ -920,8 +956,9 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
 
         if(instance->transmitter) {
             flipper_format_rewind(flipper_format);
-            if(subghz_transmitter_deserialize(instance->transmitter, flipper_format) ==
-               SubGhzProtocolStatusOk) {
+            const SubGhzProtocolStatus status =
+                subghz_transmitter_deserialize(instance->transmitter, flipper_format);
+            if(status == SubGhzProtocolStatusOk) {
                 if(strcmp(furi_string_get_cstr(preset->name), "") != 0) {
                     subghz_txrx_begin(instance, preset->data);
                     if(preset->frequency) {
@@ -948,6 +985,10 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
                         ret = SubGhzTxRxStartTxStateErrorParserOthers;
                     }
                 }
+            } else if(status == SubGhzProtocolStatusErrorEncoderUnavailable) {
+                ret = SubGhzTxRxStartTxStateErrorEncoderUnavailable;
+            } else if(status == SubGhzProtocolStatusErrorEncoderNoMemory) {
+                ret = SubGhzTxRxStartTxStateErrorNoMemory;
             } else {
                 ret = SubGhzTxRxStartTxStateErrorParserOthers;
             }
@@ -966,7 +1007,7 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
 
     } while(false);
     furi_string_free(temp_str);
-    if(ret != SubGhzTxRxStartTxStateOk) subghz_history_tx_restore(instance->history);
+    if(ret != SubGhzTxRxStartTxStateOk && !from_rx) subghz_history_tx_restore(instance->history);
     return ret;
 }
 
@@ -984,7 +1025,6 @@ void subghz_txrx_rssi_start(SubGhzTxRx* instance) {
 void subghz_txrx_rx_start(SubGhzTxRx* instance) {
     furi_assert(instance);
     subghz_txrx_stop(instance);
-    subghz_history_tx_restore(instance->history);
 
     subghz_txrx_hopper_lock(instance);
     subghz_receiver_reset(instance->receiver);
@@ -995,6 +1035,7 @@ void subghz_txrx_rx_start(SubGhzTxRx* instance) {
     subghz_txrx_rx(instance, instance->preset->frequency);
     subghz_txrx_activity_rx(instance, false);
     subghz_txrx_hopper_unlock(instance);
+    subghz_history_tx_restore(instance->history);
 }
 
 void subghz_txrx_rx_retune(SubGhzTxRx* instance, uint32_t frequency) {
@@ -1032,7 +1073,6 @@ static void subghz_txrx_tx_stop(SubGhzTxRx* instance) {
     subghz_transmitter_stop(instance->transmitter);
     subghz_transmitter_free(instance->transmitter);
     instance->transmitter = NULL;
-    subghz_history_tx_restore(instance->history);
 
     //if protocol dynamic then we save the last upload
     if(instance->tx_from_internal_fff && instance->decoder_result &&
@@ -1121,7 +1161,7 @@ static void subghz_txrx_hopper_apply(
         subghz_devices_flush_rx(instance->radio_device);
         subghz_worker_retune(instance->worker, gate);
         subghz_txrx_hopper_activity_reset(instance);
-        subghz_devices_start_async_rx(instance->radio_device, subghz_txrx_capture_tap, instance);
+        subghz_txrx_capture_start(instance);
         instance->txrx_state = SubGhzTxRxStateRx;
         instance->preset->frequency = frequency;
         subghz_txrx_activity_rx(instance, true);
@@ -2175,6 +2215,7 @@ bool subghz_txrx_protocol_is_transmittable(SubGhzTxRx* instance, bool check_type
 void subghz_txrx_receiver_set_filter(SubGhzTxRx* instance, SubGhzProtocolFlag filter) {
     furi_assert(instance);
     instance->bin_raw_enabled = (filter & SubGhzProtocolFlag_BinRAW) != 0;
+    instance->raw_recording = filter == SubGhzProtocolFlag_RAW;
     subghz_receiver_set_filter(instance->receiver, filter);
 }
 
@@ -2579,6 +2620,7 @@ static void subghz_txrx_dual_decode(void* context, bool level, uint32_t duration
     SubGhzDualChain* chain = context;
     furi_mutex_acquire(chain->mutex, FuriWaitForever);
     subghz_receiver_decode(chain->receiver, level, duration);
+    chain->air_time_us += duration;
     furi_mutex_release(chain->mutex);
 }
 
@@ -2886,6 +2928,11 @@ void subghz_txrx_dual_set_rx_callback(
 
 bool subghz_txrx_dual_begin(SubGhzTxRx* instance) {
     furi_check(instance->dual_active);
+    const bool bin_raw_int = subghz_receiver_prepare_bin_raw(instance->receiver);
+    const bool bin_raw_ext = subghz_receiver_prepare_bin_raw(instance->receiver_ext);
+    if(!bin_raw_int || !bin_raw_ext)
+        FURI_LOG_W(TAG, "BinRAW workspace unavailable at dual RX start (int=%u ext=%u)",
+                   bin_raw_int, bin_raw_ext);
     subghz_txrx_dual_start_chain(
         instance->radio_device_ext, instance->preset_ext, instance->worker_ext);
     subghz_txrx_dual_start_chain(instance->radio_device_int, instance->preset, instance->worker);

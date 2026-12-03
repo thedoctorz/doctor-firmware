@@ -51,6 +51,9 @@ env.Append(
 
 libenv = env.Clone(tools=["fbt_version"], FW_LIB_NAME="toolbox")
 libenv.ApplyLibFlags()
+# Flash budget: LTO (fat objects, so non-LTO links still work), as lib/subghz does.
+if libenv["FIRMWARE_BUILD_CFG"] != "updater":
+    libenv.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
 
 
 # Git Version management

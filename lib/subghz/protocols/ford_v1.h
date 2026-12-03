@@ -18,7 +18,6 @@ typedef struct SubGhzProtocolDecoderFordV1 SubGhzProtocolDecoderFordV1;
 extern const SubGhzProtocol subghz_protocol_ford_v1;
 
 void* subghz_protocol_decoder_ford_v1_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_ford_v1_free(void* context);
 void subghz_protocol_decoder_ford_v1_reset(void* context);
 void subghz_protocol_decoder_ford_v1_feed(void* context, bool level, uint32_t duration);
 uint8_t subghz_protocol_decoder_ford_v1_get_hash_data(void* context);

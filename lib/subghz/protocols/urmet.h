@@ -22,7 +22,6 @@ void* subghz_protocol_encoder_urmet_alloc(SubGhzEnvironment* environment);
  * Free SubGhzProtocolEncoderUrmet.
  * @param context Pointer to a SubGhzProtocolEncoderUrmet instance
  */
-void subghz_protocol_encoder_urmet_free(void* context);
 
 /**
  * Deserialize and generating an upload to send.
@@ -37,14 +36,12 @@ SubGhzProtocolStatus
  * Forced transmission stop.
  * @param context Pointer to a SubGhzProtocolEncoderUrmet instance
  */
-void subghz_protocol_encoder_urmet_stop(void* context);
 
 /**
  * Getting the level and duration of the upload to be loaded into DMA.
  * @param context Pointer to a SubGhzProtocolEncoderUrmet instance
  * @return LevelDuration
  */
-LevelDuration subghz_protocol_encoder_urmet_yield(void* context);
 
 /**
  * Allocate SubGhzProtocolDecoderUrmet.
@@ -57,7 +54,6 @@ void* subghz_protocol_decoder_urmet_alloc(SubGhzEnvironment* environment);
  * Free SubGhzProtocolDecoderUrmet.
  * @param context Pointer to a SubGhzProtocolDecoderUrmet instance
  */
-void subghz_protocol_decoder_urmet_free(void* context);
 
 /**
  * Reset decoder SubGhzProtocolDecoderUrmet.

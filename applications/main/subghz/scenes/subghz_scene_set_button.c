@@ -1,5 +1,5 @@
-#include "../subghz_i.h"
-#include "../helpers/subghz_txrx_create_protocol_key.h"
+#include <subghz/subghz_i.h>
+#include <subghz/helpers/subghz_txrx_create_protocol_key.h>
 
 #define TAG "SubGhzSetButton"
 
@@ -64,6 +64,14 @@ void subghz_scene_set_button_on_enter(void* context) {
         byte_ptr = &subghz->gen_info->sec_plus_2.btn;
         byte_count = sizeof(subghz->gen_info->sec_plus_2.btn);
         break;
+    case GenPrastel:
+        byte_ptr = &subghz->gen_info->prastel.btn;
+        byte_count = sizeof(subghz->gen_info->prastel.btn);
+        break;
+    case GenBelKorn:
+        byte_ptr = &subghz->gen_info->belkorn.btn;
+        byte_count = sizeof(subghz->gen_info->belkorn.btn);
+        break;
     // Not needed for these types
     case GenPhoenixV2:
     case GenData:
@@ -109,6 +117,8 @@ bool subghz_scene_set_button_on_event(void* context, SceneManagerEvent event) {
             case GenNiceFlorS:
             case GenSomfyKeytis:
             case GenSecPlus2:
+            case GenPrastel:
+            case GenBelKorn:
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetCounter);
                 break;
             // Not needed for these types

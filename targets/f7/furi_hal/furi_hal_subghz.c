@@ -1,3 +1,4 @@
+#include <lib/subghz/captured_press.h>
 #include <furi_hal_subghz.h>
 #include <lib/subghz/devices/cc1101_configs.h>
 
@@ -736,7 +737,31 @@ static void furi_hal_subghz_capture_ISR(void* context) {
     }
 }
 
-void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void* context) {
+static void furi_hal_subghz_capture_raw_ISR(void* context) {
+    UNUSED(context);
+    const bool falling = LL_TIM_IsActiveFlag_CC1(TIM2);
+    const bool rising = LL_TIM_IsActiveFlag_CC2(TIM2);
+    const uint32_t high = falling ? LL_TIM_IC_GetCaptureCH1(TIM2) : 0;
+    const uint32_t period = rising ? LL_TIM_IC_GetCaptureCH2(TIM2) : 0;
+    if(LL_TIM_IsActiveFlag_CC1OVR(TIM2) || LL_TIM_IsActiveFlag_CC2OVR(TIM2)) {
+        furi_hal_subghz_capture_resync();
+        furi_hal_subghz_capture_delta_duration = 0;
+        return;
+    }
+
+    if(falling) {
+        furi_hal_subghz_capture_delta_duration = high;
+        furi_hal_subghz_capture_emit(true, high);
+    }
+    if(rising && period >= furi_hal_subghz_capture_delta_duration) {
+        furi_hal_subghz_capture_emit(false, period - furi_hal_subghz_capture_delta_duration);
+    }
+}
+
+static void furi_hal_subghz_start_async_rx_impl(
+    FuriHalSubGhzCaptureCallback callback,
+    void* context,
+    bool raw) {
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
     furi_check(callback);
 
@@ -790,7 +815,10 @@ void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void*
     furi_hal_subghz_capture_edge = FuriHalSubGhzCaptureEdgeNone;
 
     // ISR setup
-    furi_hal_interrupt_set_isr(FuriHalInterruptIdTIM2, furi_hal_subghz_capture_ISR, NULL);
+    furi_hal_interrupt_set_isr(
+        FuriHalInterruptIdTIM2,
+        raw ? furi_hal_subghz_capture_raw_ISR : furi_hal_subghz_capture_ISR,
+        NULL);
 
     // Interrupts and channels
     LL_TIM_EnableIT_CC1(TIM2);
@@ -807,6 +835,14 @@ void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void*
 
     // Switch to RX
     furi_hal_subghz_rx();
+}
+
+void furi_hal_subghz_start_async_rx(FuriHalSubGhzCaptureCallback callback, void* context) {
+    furi_hal_subghz_start_async_rx_impl(callback, context, false);
+}
+
+void furi_hal_subghz_start_async_rx_raw(FuriHalSubGhzCaptureCallback callback, void* context) {
+    furi_hal_subghz_start_async_rx_impl(callback, context, true);
 }
 
 void furi_hal_subghz_stop_async_rx(void) {
@@ -1142,12 +1178,33 @@ static void furi_hal_subghz_async_tx_dma_isr(void* context) {
 #endif
 }
 
+static void furi_hal_subghz_press_off(void) {
+    furi_hal_subghz_idle();
+    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
+    cc1101_strobe(&furi_hal_spi_bus_handle_subghz, CC1101_STROBE_SFSTXON);
+    furi_check(cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateFSTXON, 10000));
+    furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
+}
+
+static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, void* context, uint32_t deadline);
+static bool furi_hal_subghz_dma_complete(void);
+static void furi_hal_subghz_dma_stop(void);
+
 bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void* context) {
+    if(furi_hal_subghz.regulation != SubGhzRegulationTxRx) return false;
+    if(subghz_captured_press_start(callback, context, furi_hal_subghz_dma_start,
+        furi_hal_subghz_dma_complete, furi_hal_subghz_dma_stop, furi_hal_subghz_press_off)) return true;
+    return furi_hal_subghz_dma_start(callback, context, 0);
+}
+
+static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, void* context, uint32_t deadline) {
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
     furi_check(callback);
 
     //If transmission is prohibited by regional settings
     if(furi_hal_subghz.regulation != SubGhzRegulationTxRx) return false;
+
+
 
     furi_hal_subghz_async_tx.callback = callback;
     furi_hal_subghz_async_tx.callback_context = context;
@@ -1157,7 +1214,7 @@ bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void*
     furi_hal_subghz_async_tx.duty_low = 0;
     furi_hal_subghz_async_tx.duty_high = 0;
 
-    furi_hal_subghz_async_tx.buffer =
+    if(!furi_hal_subghz_async_tx.buffer) furi_hal_subghz_async_tx.buffer =
         malloc(FURI_HAL_SUBGHZ_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
 
     // Here we use TIM2_CH2 (Timer 2 Channel 2) to generate HI/LOW signals for C1101 with current durations.
@@ -1216,7 +1273,9 @@ bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void*
     TIM_OC_InitStruct.OCState = LL_TIM_OCSTATE_DISABLE;
     TIM_OC_InitStruct.OCNState = LL_TIM_OCSTATE_DISABLE;
     TIM_OC_InitStruct.CompareValue = 0; // Counter value to generate events and TOGGLE output
-    TIM_OC_InitStruct.OCPolarity = LL_TIM_OCPOLARITY_HIGH; // Initial CH2 state - HIGH level
+
+    TIM_OC_InitStruct.OCPolarity = subghz_captured_press_active() &&
+        !subghz_captured_press_inverted() ? LL_TIM_OCPOLARITY_LOW : LL_TIM_OCPOLARITY_HIGH; // Initial CH2 state - HIGH level
     LL_TIM_OC_Init(TIM2, LL_TIM_CHANNEL_CH2, &TIM_OC_InitStruct); // Apply settings to CH2
     LL_TIM_OC_DisableFast(TIM2, LL_TIM_CHANNEL_CH2);
     LL_TIM_DisableMasterSlaveMode(TIM2);
@@ -1259,6 +1318,8 @@ bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void*
 #ifdef FURI_HAL_SUBGHZ_TX_GPIO
     furi_hal_gpio_write(&FURI_HAL_SUBGHZ_TX_GPIO, true);
 #endif
+    if(subghz_captured_press_active()) LL_TIM_GenerateEvent_UPDATE(TIM2);
+    if(deadline) while((int32_t)(DWT->CYCCNT - deadline) < 0) { }
     furi_hal_subghz_tx();
 
     LL_TIM_SetCounter(TIM2, 0); // Reset TIM2
@@ -1268,10 +1329,27 @@ bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void*
 }
 
 bool furi_hal_subghz_is_async_tx_complete(void) {
+    if(subghz_captured_press_active()) return subghz_captured_press_complete();
+    return furi_hal_subghz_dma_complete();
+}
+
+static bool furi_hal_subghz_dma_complete(void) {
     return (furi_hal_subghz.state == SubGhzStateAsyncTx) && (LL_TIM_GetAutoReload(TIM2) == 0);
 }
 
 void furi_hal_subghz_stop_async_tx(void) {
+    if(subghz_captured_press_active()) {
+        subghz_captured_press_stop();
+        free(furi_hal_subghz_async_tx.buffer);
+        furi_hal_subghz_async_tx.buffer = NULL;
+        furi_hal_subghz_idle();
+        furi_hal_subghz.state = SubGhzStateIdle;
+        return;
+    }
+    furi_hal_subghz_dma_stop();
+}
+
+static void furi_hal_subghz_dma_stop(void) {
     furi_check(furi_hal_subghz.state == SubGhzStateAsyncTx);
 
     // Shutdown radio
@@ -1297,7 +1375,10 @@ void furi_hal_subghz_stop_async_tx(void) {
         LL_DMA_DisableChannel(SUBGHZ_DMA_CH2_DEF);
     }
 
-    free(furi_hal_subghz_async_tx.buffer);
+    if(!subghz_captured_press_active()) {
+        free(furi_hal_subghz_async_tx.buffer);
+        furi_hal_subghz_async_tx.buffer = NULL;
+    }
 
 #ifndef LOGS_RELEASE_BUILD
     float duty_cycle =

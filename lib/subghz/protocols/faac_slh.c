@@ -12,6 +12,7 @@
 #include "../blocks/custom_btn_i.h"
 
 #define TAG "SubGhzProtocolFaacSLH"
+#define FAAC_SLH_MIN_PAIR_DIFFERENCE_US 125U
 
 static const SubGhzBlockConst subghz_protocol_faac_slh_const = {
     .te_short = 255,
@@ -573,6 +574,20 @@ void subghz_protocol_decoder_faac_slh_feed(void* context, bool level, uint32_t d
                 subghz_protocol_blocks_add_bit(&instance->decoder, 1);
                 instance->decoder.parser_step = FaacSLHDecoderStepSaveDuration;
             } else {
+
+                const uint32_t high = instance->decoder.te_last;
+                const uint32_t shorter = MIN(high, duration);
+                const uint32_t longer = MAX(high, duration);
+                const uint32_t short_te = subghz_protocol_faac_slh_const.te_short;
+                const uint32_t long_te = subghz_protocol_faac_slh_const.te_long;
+                const uint32_t delta = subghz_protocol_faac_slh_const.te_delta;
+                if(shorter > short_te - delta && longer < long_te + delta &&
+                   DURATION_DIFF(shorter + longer, short_te + long_te) < delta &&
+                   longer - shorter > FAAC_SLH_MIN_PAIR_DIFFERENCE_US) {
+                    subghz_protocol_blocks_add_bit(&instance->decoder, high > duration);
+                    instance->decoder.parser_step = FaacSLHDecoderStepSaveDuration;
+                    break;
+                }
                 instance->decoder.parser_step = FaacSLHDecoderStepReset;
             }
         } else {

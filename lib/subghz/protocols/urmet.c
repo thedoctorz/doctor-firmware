@@ -1,4 +1,5 @@
 #include "urmet.h"
+#include "common.h"
 
 #include <string.h>
 
@@ -75,9 +76,11 @@ struct SubGhzProtocolEncoderUrmet {
     uint8_t gaps[URMET_MAX_GAPS];
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderUrmet);
+
 const SubGhzProtocolDecoder subghz_protocol_urmet_decoder = {
     .alloc = subghz_protocol_decoder_urmet_alloc,
-    .free = subghz_protocol_decoder_urmet_free,
+    .free = subghz_protocol_decoder_common_free,
 
     .feed = subghz_protocol_decoder_urmet_feed,
     .reset = subghz_protocol_decoder_urmet_reset,
@@ -90,11 +93,11 @@ const SubGhzProtocolDecoder subghz_protocol_urmet_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_urmet_encoder = {
     .alloc = subghz_protocol_encoder_urmet_alloc,
-    .free = subghz_protocol_encoder_urmet_free,
+    .free = subghz_protocol_encoder_common_free,
 
     .deserialize = subghz_protocol_encoder_urmet_deserialize,
-    .stop = subghz_protocol_encoder_urmet_stop,
-    .yield = subghz_protocol_encoder_urmet_yield,
+    .stop = subghz_protocol_encoder_common_stop,
+    .yield = subghz_protocol_encoder_common_yield,
 };
 
 const SubGhzProtocol subghz_protocol_urmet = {
@@ -338,13 +341,6 @@ void* subghz_protocol_encoder_urmet_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_urmet_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderUrmet* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 static void urmet_upload_add(
     LevelDuration* upload,
     size_t* index,
@@ -440,29 +436,6 @@ SubGhzProtocolStatus
     return ret;
 }
 
-void subghz_protocol_encoder_urmet_stop(void* context) {
-    SubGhzProtocolEncoderUrmet* instance = context;
-    instance->encoder.is_running = false;
-}
-
-LevelDuration subghz_protocol_encoder_urmet_yield(void* context) {
-    SubGhzProtocolEncoderUrmet* instance = context;
-
-    if(instance->encoder.repeat == 0 || !instance->encoder.is_running) {
-        instance->encoder.is_running = false;
-        return level_duration_reset();
-    }
-
-    LevelDuration ret = instance->encoder.upload[instance->encoder.front];
-
-    if(++instance->encoder.front == instance->encoder.size_upload) {
-        if(!subghz_block_generic_global.endless_tx) instance->encoder.repeat--;
-        instance->encoder.front = 0;
-    }
-
-    return ret;
-}
-
 // ---------------------------------------------------------------- Decoder
 
 void* subghz_protocol_decoder_urmet_alloc(SubGhzEnvironment* environment) {
@@ -481,12 +454,6 @@ void* subghz_protocol_decoder_urmet_alloc(SubGhzEnvironment* environment) {
     memset(instance->gaps, 0, sizeof(instance->gaps));
     memset(instance->rx_gaps, 0, sizeof(instance->rx_gaps));
     return instance;
-}
-
-void subghz_protocol_decoder_urmet_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolDecoderUrmet* instance = context;
-    free(instance);
 }
 
 void subghz_protocol_decoder_urmet_reset(void* context) {

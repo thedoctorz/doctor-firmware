@@ -15,12 +15,15 @@ typedef struct {
     SubGhzReceiver* receiver;
     FuriMutex* mutex;
     const SubGhzDevice* device;
+    uint64_t air_time_us;
 } SubGhzDualChain;
 
 struct SubGhzTxRx {
     SubGhzTxRxActivity* activity;
     SubGhzWorker* worker;
+    uint64_t air_time_us;
     bool bin_raw_enabled;
+    bool raw_recording;
 
     SubGhzEnvironment* environment;
     SubGhzReceiver* receiver;

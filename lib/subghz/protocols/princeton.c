@@ -434,9 +434,7 @@ void subghz_protocol_decoder_princeton_feed(void* context, bool level, uint32_t 
                 if(instance->decoder.decode_count_bit ==
                    subghz_protocol_princeton_const.min_count_bit_for_found) {
                     if((instance->last_data == instance->decoder.decode_data) &&
-                       instance->last_data &&
-                       !subghz_protocol_blocks_key_is_degenerate(
-                           instance->decoder.decode_data, instance->decoder.decode_count_bit)) {
+                       instance->last_data) {
                         instance->te /= (instance->decoder.decode_count_bit * 4 + 1);
 
                         instance->generic.data = instance->decoder.decode_data;

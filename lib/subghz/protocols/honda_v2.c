@@ -1,6 +1,8 @@
+#include "../encoder_plugin.h"
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/subghz/registry.h>
 #include "honda_v2.h"
+#include "common.h"
 
 #include <string.h>
 
@@ -217,6 +219,8 @@ typedef struct SubGhzProtocolEncoderHondaV2 {
     uint8_t check;
 } SubGhzProtocolEncoderHondaV2;
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderHondaV2);
+
 typedef enum {
     HondaV2DecoderStepReset = 0,
     HondaV2DecoderStepPreambleLow,
@@ -274,7 +278,7 @@ const SubGhzProtocolDecoder subghz_protocol_honda_v2_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_honda_v2_encoder = {
     .alloc = subghz_protocol_encoder_honda_v2_alloc,
-    .free = subghz_protocol_encoder_honda_v2_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_honda_v2_deserialize,
     .stop = subghz_protocol_encoder_honda_v2_stop,
     .yield = subghz_protocol_encoder_honda_v2_yield,
@@ -864,15 +868,7 @@ void* subghz_protocol_encoder_honda_v2_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_honda_v2_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderHondaV2* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
-SubGhzProtocolStatus
-    subghz_protocol_encoder_honda_v2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(honda_v2)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderHondaV2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;

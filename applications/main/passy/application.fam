@@ -1,0 +1,54 @@
+# For details & more options, see documentation/AppManifests.md in firmware repo
+
+App(
+    appid="passy",  # Must be unique
+    name="Passport Reader",  # Displayed in menus
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="passy_app",
+    stack_size=2 * 1024,
+    fap_category="NFC",
+    # Optional values
+    fap_version="1.6",
+    fap_icon="passy.png",  # 10x10 1-bit PNG
+    fap_description="eMRTD Reader",
+    fap_author="bettse",
+    fap_weburl="https://github.com/bettse/passy",
+    fap_icon_assets="images",  # Image assets to compile for this application
+    fap_libs=["mbedtls"],
+    fap_exclude_libs=["gcc"],
+    sources=["*.c*", "!*.css"],
+    fap_private_libs=[
+        Lib(
+            name="asn1",
+            cflags=["-Wno-error", "-DASN_EMIT_DEBUG=0", "-Os", "-DASN_DISABLE_PER_SUPPORT=1"],
+        ),
+        # Our firmware does not export lib/nfc. Passy uses the generic Nfc engine
+        # (alloc/poller/listener/scanner/device) and the ISO14443-3/4 A+B chains.
+        # passy_nfc_protocols.c (in the app) registers them in our runtime
+        # registry; nfc_protocol_builtins.c / nfc_data_generator.c (all-protocol
+        # routers) are left out. Headers come from the SDK.
+        Lib(
+            name="nfc_core",
+            source_root="#/lib/nfc",
+            fap_include_paths=["."],
+            sources=[
+                "nfc.c",
+                "nfc_device.c",
+                "nfc_device_i.c",
+                "nfc_poller.c",
+                "nfc_listener.c",
+                "nfc_scanner.c",
+                "protocols/nfc_protocol.c",
+                "protocols/nfc_protocol_registry.c",
+                "helpers/iso14443_crc.c",
+                "helpers/iso13239_crc.c",
+                "helpers/iso14443_4_layer.c",
+                "helpers/nfc_util.c",
+                "protocols/iso14443_3a/*.c",
+                "protocols/iso14443_3b/*.c",
+                "protocols/iso14443_4a/*.c",
+                "protocols/iso14443_4b/*.c",
+            ],
+        ),
+    ],
+)

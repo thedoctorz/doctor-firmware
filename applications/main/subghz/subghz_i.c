@@ -30,6 +30,10 @@ bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format) {
     case SubGhzTxRxStartTxStateErrorNoMemory:
         dialog_message_show_storage_error(subghz->dialogs, "Not enough memory\nfor transmission");
         break;
+    case SubGhzTxRxStartTxStateErrorEncoderUnavailable:
+        dialog_message_show_storage_error(
+            subghz->dialogs, "Encoder unavailable\nCheck SD card and\nfirmware resources");
+        break;
     case SubGhzTxRxStartTxStateErrorOnlyRx:
         subghz_dialog_message_freq_error(subghz, true);
         break;

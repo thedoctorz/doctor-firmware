@@ -667,5 +667,8 @@ void canvas_remove_framebuffer_callback(
     canvas_lock(canvas);
     furi_check(CanvasCallbackPairArray_count(canvas->canvas_callback_pair, p) == 1);
     CanvasCallbackPairArray_remove_val(canvas->canvas_callback_pair, p);
+    if(CanvasCallbackPairArray_empty_p(canvas->canvas_callback_pair)) {
+        CanvasCallbackPairArray_reserve(canvas->canvas_callback_pair, 0);
+    }
     canvas_unlock(canvas);
 }

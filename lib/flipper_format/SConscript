@@ -17,6 +17,9 @@ env.Append(
 
 libenv = env.Clone(FW_LIB_NAME="flipperformat")
 libenv.ApplyLibFlags()
+# Flash budget: LTO (fat objects, so non-LTO links still work), as lib/subghz does.
+if libenv["FIRMWARE_BUILD_CFG"] != "updater":
+    libenv.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
 
 if libenv["RAM_EXEC"]:
     libenv.Append(

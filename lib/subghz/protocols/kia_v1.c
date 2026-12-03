@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "kia_v1.h"
+#include "common.h"
 #include "aes_common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -207,29 +209,19 @@ struct SubGhzProtocolEncoderKiaV1 {
     SubGhzBlockGeneric generic;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKiaV1);
+
 typedef enum {
     KiaV1DecoderStepReset = 0,
     KiaV1DecoderStepCheckPreamble,
     KiaV1DecoderStepDecodeData,
 } KiaV1DecoderStep;
 
-void subghz_protocol_decoder_kia_v1_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
 uint8_t subghz_protocol_decoder_kia_v1_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderKiaV1* instance = context;
     return subghz_protocol_blocks_get_hash_data(
         &instance->decoder, (instance->decoder.decode_count_bit / 8U) + 1U);
-}
-
-void subghz_protocol_encoder_kia_v1_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKiaV1* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
 }
 
 void subghz_protocol_encoder_kia_v1_stop(void* context) {
@@ -256,7 +248,7 @@ LevelDuration subghz_protocol_encoder_kia_v1_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v1_decoder = {
     .alloc = subghz_protocol_decoder_kia_v1_alloc,
-    .free = subghz_protocol_decoder_kia_v1_free,
+    .free = subghz_protocol_decoder_common_free,
 
     .feed = subghz_protocol_decoder_kia_v1_feed,
     .reset = subghz_protocol_decoder_kia_v1_reset,
@@ -286,7 +278,7 @@ static uint8_t kia_default_get_btn_code(void) {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v1_encoder = {
     .alloc = subghz_protocol_encoder_kia_v1_alloc,
-    .free = subghz_protocol_encoder_kia_v1_free,
+    .free = subghz_protocol_encoder_common_free,
 
     .deserialize = subghz_protocol_encoder_kia_v1_deserialize,
     .stop = subghz_protocol_encoder_kia_v1_stop,
@@ -505,8 +497,7 @@ static void subghz_protocol_encoder_kia_v1_get_upload(SubGhzProtocolEncoderKiaV1
         instance->generic.data);
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_kia_v1_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(kia_v1)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderKiaV1* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;

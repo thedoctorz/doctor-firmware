@@ -24,6 +24,10 @@ typedef struct {
     FuriString* temp_button_id;
     bool draw_temp_button;
     uint8_t active_button_id;
+    bool replay_mode, sequence_mode, replay_busy;
+    uint32_t press_count;
+    uint8_t seq_commands[5];
+    uint8_t seq_command_count;
 } SubGhzViewTransmitterModel;
 
 void subghz_view_transmitter_set_callback(
@@ -66,38 +70,37 @@ void subghz_view_transmitter_set_radio_device_type(
         true);
 }
 
-static void subghz_view_transmitter_button_right(Canvas* canvas, const char* str) {
-    const uint8_t button_height = 12;
-    const uint8_t vertical_offset = 3;
-    const uint8_t horizontal_offset = 1;
-    const uint8_t string_width = canvas_string_width(canvas, str);
-    const Icon* icon = &I_ButtonCenter_7x7;
-    const uint8_t icon_offset = 3;
-    const uint8_t icon_width_with_offset = icon_get_width(icon) + icon_offset;
-    const uint8_t button_width = string_width + horizontal_offset * 2 + icon_width_with_offset;
+void subghz_view_transmitter_set_replay_mode(SubGhzViewTransmitter* instance, bool enabled, bool busy) {
+    with_view_model(instance->view, SubGhzViewTransmitterModel * model, {
+        model->replay_mode = enabled;
+        model->replay_busy = busy;
+    }, true);
+}
 
-    const uint8_t x = (canvas_width(canvas) - button_width) / 2 + 40;
-    const uint8_t y = canvas_height(canvas);
+void subghz_view_transmitter_set_sequence_mode(SubGhzViewTransmitter* instance, bool enabled, bool busy) {
+    with_view_model(instance->view, SubGhzViewTransmitterModel * model, {
+        model->sequence_mode = enabled;
+        model->replay_busy = busy;
+    }, true);
+}
 
-    canvas_draw_box(canvas, x, y - button_height, button_width, button_height);
+void subghz_view_transmitter_set_sequence_commands(
+    SubGhzViewTransmitter* instance,
+    const uint8_t* commands,
+    uint8_t n) {
+    if(n > 5u) n = 5u;
+    with_view_model(instance->view, SubGhzViewTransmitterModel * model, {
+        model->seq_command_count = n;
+        for(uint8_t i = 0; i < n; i++) model->seq_commands[i] = commands[i];
+    }, true);
+}
 
-    canvas_draw_line(canvas, x - 1, y, x - 1, y - button_height + 0);
-    canvas_draw_line(canvas, x - 2, y, x - 2, y - button_height + 1);
-    canvas_draw_line(canvas, x - 3, y, x - 3, y - button_height + 2);
-
-    canvas_draw_line(canvas, x + button_width + 0, y, x + button_width + 0, y - button_height + 0);
-    canvas_draw_line(canvas, x + button_width + 1, y, x + button_width + 1, y - button_height + 1);
-    canvas_draw_line(canvas, x + button_width + 2, y, x + button_width + 2, y - button_height + 2);
-
-    canvas_invert_color(canvas);
-    canvas_draw_icon(
-        canvas,
-        x + horizontal_offset,
-        y - button_height + vertical_offset - 1,
-        &I_ButtonCenter_7x7);
-    canvas_draw_str(
-        canvas, x + horizontal_offset + icon_width_with_offset, y - vertical_offset, str);
-    canvas_invert_color(canvas);
+uint32_t subghz_view_transmitter_get_press_count(SubGhzViewTransmitter* instance) {
+    uint32_t count = 1U;
+    with_view_model(instance->view, SubGhzViewTransmitterModel * model, {
+        if(model->replay_mode) count = model->press_count;
+    }, false);
+    return count;
 }
 
 static void
@@ -202,6 +205,12 @@ static bool
         key_str, cnt_fields, COUNT_OF(cnt_fields), value, value_size);
 }
 
+static bool subghz_view_transmitter_has_identity(const char* key_str) {
+    char field[16];
+    return subghz_view_transmitter_copy_sn_field(key_str, field, sizeof(field)) ||
+           subghz_view_transmitter_copy_cnt_field(key_str, field, sizeof(field));
+}
+
 static void subghz_view_transmitter_copy_pp_label(const char* label, char* out, size_t out_size) {
     furi_assert(out);
     furi_assert(out_size);
@@ -254,6 +263,14 @@ static void subghz_view_transmitter_draw_pp_button(
     canvas_invert_color(canvas);
 }
 
+static uint16_t subghz_view_transmitter_pp_button_width(Canvas* canvas, uint8_t btn_id) {
+    SubGhzCustomButtonMapItem item;
+    if(!subghz_custom_btn_map_get(btn_id, &item)) return 0;
+    char label[SUBGHZ_CUSTOM_BTN_LABEL_SIZE];
+    subghz_view_transmitter_copy_pp_label(item.label, label, sizeof(label));
+    return canvas_string_width(canvas, label) + 8U;
+}
+
 static void
     subghz_view_transmitter_draw_button_map(Canvas* canvas, SubGhzViewTransmitterModel* model) {
     static uint8_t animation_frame = 0;
@@ -278,24 +295,32 @@ static void
 
     if(subghz_view_transmitter_copy_sn_field(key_str, field, sizeof(field))) {
         snprintf(info_str, sizeof(info_str), "SN:%s", field);
-    } else {
-        strlcpy(info_str, "SN:------", sizeof(info_str));
+        canvas_draw_str(canvas, 2, 20, info_str);
     }
-    canvas_draw_str(canvas, 2, 20, info_str);
 
     snprintf(info_str, sizeof(info_str), "F:%s", furi_string_get_cstr(model->frequency_str));
     canvas_draw_str(canvas, 2, 30, info_str);
 
     if(subghz_view_transmitter_copy_cnt_field(key_str, field, sizeof(field))) {
         snprintf(info_str, sizeof(info_str), "CNT:%s", field);
-    } else {
-        strlcpy(info_str, "CNT:----", sizeof(info_str));
+        canvas_draw_str(canvas, 68, 20, info_str);
     }
-    canvas_draw_str(canvas, 68, 20, info_str);
 
     canvas_draw_str(canvas, 95, 30, furi_string_get_cstr(model->preset_str));
 
-    subghz_view_transmitter_draw_pp_button(canvas, SUBGHZ_CUSTOM_BTN_OK, 64, 45, 49, AlignCenter);
+
+    const uint16_t w_left = subghz_view_transmitter_pp_button_width(canvas, SUBGHZ_CUSTOM_BTN_LEFT);
+    const uint16_t w_right =
+        subghz_view_transmitter_pp_button_width(canvas, SUBGHZ_CUSTOM_BTN_RIGHT);
+    const uint16_t w_ok = subghz_view_transmitter_pp_button_width(canvas, SUBGHZ_CUSTOM_BTN_OK);
+    const int32_t free_l = w_left ? (int32_t)w_left + 2 : 0;
+    const int32_t free_r = w_right ? 128 - (int32_t)w_right - 2 : 128;
+    const int32_t half_ok = (int32_t)w_ok / 2;
+    int32_t ok_cx = 64;
+    if(ok_cx - half_ok < free_l) ok_cx = free_l + half_ok;
+    if(ok_cx + half_ok > free_r) ok_cx = free_r - half_ok;
+
+    subghz_view_transmitter_draw_pp_button(canvas, SUBGHZ_CUSTOM_BTN_OK, ok_cx, 45, 49, AlignCenter);
     subghz_view_transmitter_draw_pp_button(canvas, SUBGHZ_CUSTOM_BTN_UP, 64, 33, 37, AlignCenter);
     subghz_view_transmitter_draw_pp_button(canvas, SUBGHZ_CUSTOM_BTN_LEFT, 0, 46, 50, AlignLeft);
     subghz_view_transmitter_draw_pp_button(
@@ -318,7 +343,34 @@ static void
 }
 
 void subghz_view_transmitter_draw(Canvas* canvas, SubGhzViewTransmitterModel* model) {
-    if(model->show_button && subghz_custom_btn_map_is_available()) {
+    if(model->show_button && model->sequence_mode) {
+        canvas_clear(canvas);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_set_font(canvas, FontSecondary);
+        elements_multiline_text_aligned(
+            canvas, 0, 0, AlignLeft, AlignTop, furi_string_get_cstr(model->key_str));
+        canvas_draw_str(canvas, 88, 17, furi_string_get_cstr(model->frequency_str));
+        canvas_draw_str(canvas, 88, 26, furi_string_get_cstr(model->preset_str));
+        uint8_t x = 2;
+        for(uint8_t i = 0; i < model->seq_command_count; i++) {
+            const Icon* ic = model->seq_commands[i] == 0x21 ? &I_Lock_7x8 :
+                             model->seq_commands[i] == 0x22 ? &I_Unlock_7x8 :
+                                                             NULL;
+            if(ic) {
+                canvas_draw_icon(canvas, x, 38, ic);
+                x += 11;
+            } else {
+                canvas_draw_str(canvas, x, 46, "?");
+                x += 7;
+            }
+        }
+        elements_button_center(canvas, "Rollback");
+        if(!model->replay_busy) elements_button_right(canvas, "Save");
+        return;
+    }
+
+    if(model->show_button && !model->replay_mode && subghz_custom_btn_map_is_available() &&
+       subghz_view_transmitter_has_identity(furi_string_get_cstr(model->key_str))) {
         subghz_view_transmitter_draw_button_map(canvas, model);
         return;
     }
@@ -337,14 +389,22 @@ void subghz_view_transmitter_draw(Canvas* canvas, SubGhzViewTransmitterModel* mo
         canvas_set_font(canvas, FontSecondary);
     }
 
+    if(model->show_button && model->replay_mode) {
+        canvas_draw_str_aligned(canvas, 64, 48, AlignCenter, AlignBottom,
+            model->replay_busy ? "Sending..." : "Up: x3");
+        elements_button_left(canvas, "x2");
+        elements_button_center(canvas, "Replay");
+        elements_button_right(canvas, "x5");
+        return;
+    }
+
     if(model->show_button) {
-        // TODO
         canvas_draw_str(
             canvas,
-            58,
+            0,
             62,
-            (model->device_type == SubGhzRadioDeviceTypeInternal) ? "R: Int" : "R: Ext");
-        subghz_view_transmitter_button_right(canvas, "Send");
+            (model->device_type == SubGhzRadioDeviceTypeInternal) ? "R:Int" : "R:Ext");
+        elements_button_center(canvas, "Send");
     }
 }
 
@@ -366,6 +426,7 @@ bool subghz_view_transmitter_input(InputEvent* event, void* context) {
                 model->show_button = false;
                 model->draw_temp_button = false;
                 model->active_button_id = SUBGHZ_CUSTOM_BTN_OK;
+                model->sequence_mode = false;
             },
             false);
         return false;
@@ -384,6 +445,38 @@ bool subghz_view_transmitter_input(InputEvent* event, void* context) {
             }
         },
         true);
+
+    bool replay_mode = false, sequence_mode = false, busy = false;
+    with_view_model(subghz_transmitter->view, SubGhzViewTransmitterModel * model, {
+        replay_mode = model->replay_mode;
+        sequence_mode = model->sequence_mode;
+        busy = model->replay_busy;
+    }, false);
+    if(can_be_sent && sequence_mode) {
+        if(event->key == InputKeyOk && event->type == InputTypePress && !busy) {
+            with_view_model(subghz_transmitter->view, SubGhzViewTransmitterModel * model, {
+                model->replay_busy = true;
+            }, true);
+            subghz_transmitter->callback(
+                SubGhzCustomEventViewTransmitterSendStart, subghz_transmitter->context);
+        } else if(event->key == InputKeyRight && event->type == InputTypeShort && !busy) {
+            subghz_transmitter->callback(
+                SubGhzCustomEventViewTransmitterSave, subghz_transmitter->context);
+        }
+        return true;
+    }
+    if(can_be_sent && replay_mode) {
+        uint32_t count = event->key == InputKeyOk ? 1U : event->key == InputKeyLeft ? 2U :
+                         event->key == InputKeyUp ? 3U : event->key == InputKeyRight ? 5U : 0U;
+        if(count && event->type == InputTypePress && !busy) {
+            with_view_model(subghz_transmitter->view, SubGhzViewTransmitterModel * model, {
+                model->press_count = count;
+                model->replay_busy = true;
+            }, true);
+            subghz_transmitter->callback(SubGhzCustomEventViewTransmitterSendStart, subghz_transmitter->context);
+        }
+        return true;
+    }
 
     if(can_be_sent) {
         if(event->key == InputKeyOk && event->type == InputTypePress) {
@@ -516,6 +609,8 @@ SubGhzViewTransmitter* subghz_view_transmitter_alloc(void) {
             model->key_str = furi_string_alloc();
             model->temp_button_id = furi_string_alloc();
             model->active_button_id = SUBGHZ_CUSTOM_BTN_OK;
+            model->sequence_mode = false;
+            model->press_count = 1U;
         },
         true);
     return subghz_transmitter;

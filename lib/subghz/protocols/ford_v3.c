@@ -1,4 +1,5 @@
 #include "ford_v3.h"
+#include "common.h"
 #include <string.h>
 
 #define FORD_V3_TE_SHORT     240U
@@ -111,11 +112,6 @@ void* subghz_protocol_decoder_ford_v3_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_ford_v3_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_ford_v3_reset(void* context) {
@@ -314,7 +310,7 @@ void subghz_protocol_decoder_ford_v3_get_string(void* context, FuriString* outpu
 
 const SubGhzProtocolDecoder subghz_protocol_ford_v3_decoder = {
     .alloc = subghz_protocol_decoder_ford_v3_alloc,
-    .free = subghz_protocol_decoder_ford_v3_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_ford_v3_feed,
     .reset = subghz_protocol_decoder_ford_v3_reset,
     .get_hash_data = subghz_protocol_decoder_ford_v3_get_hash_data,

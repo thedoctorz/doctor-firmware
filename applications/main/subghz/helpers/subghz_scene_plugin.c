@@ -1,4 +1,5 @@
 #include "subghz_scene_plugin.h"
+#include "../subghz_i.h"
 
 #include "subghz_feature_plugin.h"
 
@@ -27,6 +28,34 @@ void subghz_scene_plugin_on_enter(
     }
     furi_check(scene < plugin->handlers->scene_num);
     plugin->release_pending = false;
+
+    switch(scene_manager_get_current_scene(subghz->scene_manager)) {
+    case SubGhzSceneSignalSettings:
+        subghz_ensure_variable_item_list(subghz);
+        subghz_ensure_byte_input(subghz);
+        break;
+    case SubGhzSceneExtModuleSettings:
+    case SubGhzSceneSettingsUser:
+    case SubGhzSceneSettingsUserFreq:
+    case SubGhzSceneSettingsUserHopper:
+        subghz_ensure_variable_item_list(subghz);
+        break;
+    case SubGhzSceneSettingsUserText:
+        subghz_ensure_text_input(subghz);
+        break;
+    case SubGhzSceneSettingsUserAdd:
+        subghz_ensure_number_input(subghz);
+        break;
+    case SubGhzSceneSetKey:
+    case SubGhzSceneSetSerial:
+    case SubGhzSceneSetButton:
+    case SubGhzSceneSetCounter:
+    case SubGhzSceneSetSeed:
+        subghz_ensure_byte_input(subghz);
+        break;
+    default:
+        break;
+    }
 
     plugin->entered = true;
     plugin->scene = scene;

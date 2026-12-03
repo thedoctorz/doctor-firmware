@@ -1,6 +1,7 @@
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/subghz/registry.h>
 #include "vag.h"
+#include "common.h"
 #include "aut64.h"
 #include <string.h>
 #include <lib/subghz/subghz_keystore.h>
@@ -143,7 +144,6 @@ static void vag_get_string_setup_editor(
 #define TAG "VAGProtocol"
 
 #define VAG_ENCODER_UPLOAD_TYPE12_SIZE 635
-#define VAG_ENCODER_UPLOAD_TYPE34_SIZE 518
 #define VAG_ENCODER_UPLOAD_MAX_SIZE    VAG_ENCODER_UPLOAD_TYPE12_SIZE
 #define VAG_UPLOAD_CAPACITY            2048U
 static inline size_t
@@ -151,6 +151,16 @@ static inline size_t
     if(i < cap) up[i++] = level_duration_make(bit_value, te);
     if(i < cap) up[i++] = level_duration_make(!bit_value, te);
     return i;
+}
+
+static size_t vag_emit_manchester_merged(
+    LevelDuration* up,
+    size_t i,
+    size_t cap,
+    bool bit_value,
+    uint32_t te) {
+    i = vag_emit_merge(up, i, cap, bit_value, te);
+    return vag_emit_merge(up, i, cap, !bit_value, te);
 }
 
 static const SubGhzBlockConst subghz_protocol_vag_const = {
@@ -174,6 +184,9 @@ static const SubGhzBlockConst subghz_protocol_vag_const = {
 #define VAG_T34_SYNC_DELTA   150u
 #define VAG_T34_PREAMBLE_MIN 31u
 #define VAG_T34_SYNC_PAIRS   3u
+#define VAG_T34_PREAMBLE_PAIRS 126u
+#define VAG_T34_TX_FRAMES      2u
+#define VAG_T34_TX_REPEAT_GAP  1000u
 
 #define VAG_DATA_GAP_MIN    4001u
 #define VAG_TOTAL_BITS      80u
@@ -634,7 +647,7 @@ static bool vag_load_decrypted_from_flipper_format(
 
 const SubGhzProtocolDecoder subghz_protocol_vag_decoder = {
     .alloc = subghz_protocol_decoder_vag_alloc,
-    .free = subghz_protocol_decoder_vag_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_vag_feed,
     .reset = subghz_protocol_decoder_vag_reset,
     .get_hash_data = subghz_protocol_decoder_vag_get_hash_data,
@@ -673,10 +686,6 @@ void* subghz_protocol_decoder_vag_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_decoder_vag_free(void* context) {
-    furi_check(context);
-    free(context);
-}
 void subghz_protocol_decoder_vag_reset(void* context) {
     furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
@@ -1298,7 +1307,7 @@ static void vag_encoder_build_type2(SubGhzProtocolEncoderVAG* instance) {
 static void vag_encoder_build_type3_4(SubGhzProtocolEncoderVAG* instance) {
     size_t index = 0;
     LevelDuration* upload = instance->upload;
-    const size_t cap = VAG_ENCODER_UPLOAD_MAX_SIZE;
+    const size_t cap = VAG_UPLOAD_CAPACITY;
 
     uint8_t btn_byte = vag_btn_to_byte(instance->btn, instance->vag_type);
     uint8_t dispatch = vag_get_dispatch_byte(btn_byte, instance->vag_type);
@@ -1337,48 +1346,32 @@ static void vag_encoder_build_type3_4(SubGhzProtocolEncoderVAG* instance) {
     uint64_t key1 = ((uint64_t)instance->key1_high << 32) | instance->key1_low;
     uint16_t key2 = (uint16_t)(instance->key2_low & 0xFFFF);
 
-    for(int repeat = 0; repeat < 2; repeat++) {
-        index = (({
-            size_t _pi = index;
-            for(size_t _pp = 0; _pp < 45; _pp++) {
-                if(_pi < cap) upload[_pi++] = level_duration_make(true, 500);
-                if(_pi < cap) upload[_pi++] = level_duration_make(false, 500);
-            }
-            _pi;
-        }));
-        index =
-            (index < cap ? (index++, upload[index - 1] = level_duration_make(true, 1000), index) :
-                           index);
-        index =
-            (index < cap ? (index++, upload[index - 1] = level_duration_make(false, 500), index) :
-                           index);
-        index = (({
-            size_t _pi = index;
-            for(size_t _pp = 0; _pp < 3; _pp++) {
-                if(_pi < cap) upload[_pi++] = level_duration_make(true, 750);
-                if(_pi < cap) upload[_pi++] = level_duration_make(false, 750);
-            }
-            _pi;
-        }));
-
+    for(uint32_t frame = 0; frame < VAG_T34_TX_FRAMES; frame++) {
+        for(size_t pulse = 0; pulse < VAG_T34_PREAMBLE_PAIRS; pulse++) {
+            index = vag_emit_merge(upload, index, cap, true, VAG_T34_TE_SHORT);
+            index = vag_emit_merge(upload, index, cap, false, VAG_T34_TE_SHORT);
+        }
+        index = vag_emit_merge(upload, index, cap, true, VAG_T34_TE_LONG);
+        index = vag_emit_merge(upload, index, cap, false, VAG_T34_TE_SHORT);
+        for(size_t sync = 0; sync < VAG_T34_SYNC_PAIRS; sync++) {
+            index = vag_emit_merge(upload, index, cap, true, VAG_T34_SYNC);
+            index = vag_emit_merge(upload, index, cap, false, VAG_T34_SYNC);
+        }
         for(int i = 63; i >= 0; i--) {
-            bool bit = (key1 >> i) & 1;
-
-            index = vag_emit_manchester_inv(upload, index, cap, bit, 500);
+            index = vag_emit_manchester_merged(
+                upload, index, cap, ((key1 >> i) & 1U) != 0, VAG_T34_TE_SHORT);
         }
         for(int i = 15; i >= 0; i--) {
-            bool bit = (key2 >> i) & 1;
-            index = vag_emit_manchester_inv(upload, index, cap, bit, 500);
+            index = vag_emit_manchester_merged(
+                upload, index, cap, ((key2 >> i) & 1U) != 0, VAG_T34_TE_SHORT);
         }
-        index =
-            (index < cap ?
-                 (index++, upload[index - 1] = level_duration_make(false, 10000), index) :
-                 index);
+        index = vag_emit_merge(upload, index, cap, false, VAG_T34_TX_REPEAT_GAP);
     }
 
     instance->size_upload = index;
-    if(index != 518) {
-        FURI_LOG_W(TAG, "WARNING: Pulse count %zu != expected 518!", index);
+    if(index == 0 || index >= cap) {
+        FURI_LOG_E(TAG, "Type 3/4 upload size %zu invalid (cap %zu)", index, cap);
+        instance->size_upload = 0;
     }
 }
 void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
@@ -1558,7 +1551,10 @@ SubGhzProtocolStatus
             btn_val = btn;
         }
         if(!subghz_block_generic_global_counter_override_get(&cnt_val)) {
-            cnt_val += furi_hal_subghz_get_rolling_counter_mult();
+            int32_t step = furi_hal_subghz_get_rolling_counter_mult();
+            const uint8_t maker = (uint8_t)(instance->key1_high >> 24);
+            if(type_val == 3U && maker == 0xC1U) step *= 3;
+            cnt_val = (cnt_val + (uint32_t)step) & 0xFFFFFFU;
         }
 
         instance->vag_type = (uint8_t)type_val;
@@ -1656,7 +1652,7 @@ SubGhzProtocolStatus
         vag_flipper_update_or_insert_u32(flipper_format, "Btn", instance->btn);
         vag_flipper_update_or_insert_u32(flipper_format, "KeyIdx", instance->key_idx);
         vag_flipper_update_or_insert_u32(flipper_format, "Type", instance->vag_type);
-        instance->repeat = 3;
+        instance->repeat = (instance->vag_type == 3 || instance->vag_type == 4) ? 1U : 3U;
         instance->front = 0;
         instance->is_running = true;
         ret = SubGhzProtocolStatusOk;

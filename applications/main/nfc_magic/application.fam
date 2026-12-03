@@ -1,0 +1,55 @@
+# NFC Magic ships as nfc_magic.fap (MENUEXTERNAL). Ported from
+# flipperzero-good-faps. Our firmware does not export lib/nfc (it lives inside
+# nfc.fap), so this fap statically bundles the lib/nfc core engine plus the only
+# three protocols it polls: ISO14443-3A, MIFARE Classic and MIFARE Ultralight.
+# Our lib/nfc uses a runtime registry rather than static defs, so the bundle
+# leaves out nfc_*_defs.c / nfc_protocol_builtins.c (all-protocol tables) and
+# nfc_data_generator.c (routes every protocol); nfc_magic_protocols.c registers
+# the three protocols and provides a trimmed generator dispatcher instead.
+App(
+    appid="nfc_magic",
+    name="NFC Magic",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    targets=["f7"],
+    entry_point="nfc_magic_app",
+    order=40,
+    requires=[
+        "storage",
+        "gui",
+    ],
+    stack_size=4 * 1024,
+    icon="A_NfcMagic_14",
+    fap_description="Write to magic NFC cards with modifiable sector 0",
+    fap_version="1.15",
+    fap_icon="assets/125_10px.png",
+    fap_category="NFC",
+    fap_icon_assets="assets",
+    # assets: dolphin illustrations. NFC Magic polls only ISO14443-3A and MIFARE
+    # Classic, so no mbedtls (that was only the Ultralight C 3DES auth path).
+    fap_libs=["assets"],
+    fap_exclude_libs=["gcc"],
+    fap_private_libs=[
+        Lib(
+            name="nfc_magic_lib",
+            source_root="#/lib/nfc",
+            fap_include_paths=["."],
+            sources=[
+                # Core engine (nfc*.c pulls nfc.c/device/device_i/poller/listener/scanner)
+                "nfc*.c",
+                "!nfc_mock.c",
+                "protocols/nfc_protocol.c",
+                "protocols/nfc_protocol_registry.c",
+                "helpers/nfc_util.c",
+                "helpers/iso14443_crc.c",
+                "helpers/crypto1.c",
+                "helpers/nfc_data_generator_mf_classic.c",
+                "helpers/nfc_data_generator_names.c",
+                "protocols/iso14443_3a/*.c",
+                "protocols/mf_classic/*.c",
+                # MIFARE Ultralight is used only as a data container (feature/config
+                # lookups), never polled: keep the data unit, drop poller/listener.
+                "protocols/mf_ultralight/mf_ultralight.c",
+            ],
+        ),
+    ],
+)

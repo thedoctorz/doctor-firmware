@@ -231,6 +231,8 @@ void furi_hal_rtc_sync_shadow(void) {
     }
 }
 
+_Static_assert(FuriHalRtcRegisterMAX <= RTC_BKP_NUMBER, "RTC backup registers overflow");
+
 void furi_hal_rtc_reset_registers(void) {
     for(size_t i = 0; i < RTC_BKP_NUMBER; i++) {
         furi_hal_rtc_set_register(i, 0);

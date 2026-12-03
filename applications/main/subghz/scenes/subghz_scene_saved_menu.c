@@ -1,5 +1,4 @@
 #include "../subghz_i.h" // IWYU pragma: keep
-
 enum SubmenuIndex {
     SubmenuIndexEmulate,
     SubmenuIndexSaveAsRaw,
@@ -14,8 +13,17 @@ void subghz_scene_saved_menu_submenu_callback(void* context, uint32_t index) {
     view_dispatcher_send_custom_event(subghz->view_dispatcher, index);
 }
 
+static bool subghz_scene_saved_menu_is_sequence(SubGhz* subghz) {
+    FlipperFormat* ff = subghz_txrx_get_fff_data(subghz->txrx);
+    if(!ff) return false;
+    uint32_t count = 0;
+    flipper_format_rewind(ff);
+    return flipper_format_read_uint32(ff, "Seq_Count", &count, 1) && count >= 2U && count <= 5U;
+}
+
 void subghz_scene_saved_menu_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_scene_plugin_release(subghz, &subghz->settings_plugin);
     submenu_add_item(
         subghz->submenu,
         "Emulate",
@@ -77,7 +85,13 @@ bool subghz_scene_saved_menu_on_event(void* context, SceneManagerEvent event) {
         if(event.event == SubmenuIndexEmulate) {
             scene_manager_set_scene_state(
                 subghz->scene_manager, SubGhzSceneSavedMenu, SubmenuIndexEmulate);
-            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneReceiverInfo);
+            if(subghz_scene_saved_menu_is_sequence(subghz)) {
+                subghz->honda_review.summary[0] = '\0';
+                subghz->honda_review.sequence = false;
+                scene_manager_next_scene(subghz->scene_manager, SubGhzSceneTransmitter);
+            } else {
+                scene_manager_next_scene(subghz->scene_manager, SubGhzSceneReceiverInfo);
+            }
             return true;
         } else if(event.event == SubmenuIndexSaveAsRaw) {
             scene_manager_set_scene_state(

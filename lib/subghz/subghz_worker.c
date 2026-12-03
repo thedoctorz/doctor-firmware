@@ -16,6 +16,7 @@ struct SubGhzWorker {
     volatile bool running;
     volatile bool overrun;
     volatile uint32_t overrun_count;
+    volatile uint32_t marker_count[2];
     uint32_t overrun_log_stamp;
     volatile uint32_t edge_count;
     volatile uint32_t backlog_peak;
@@ -41,20 +42,27 @@ struct SubGhzWorker {
     void* context;
 };
 
-static void subghz_worker_enqueue(SubGhzWorker* instance, LevelDuration level_duration) {
+static bool subghz_worker_push(SubGhzWorker* instance, LevelDuration sample) {
+    if(furi_stream_buffer_send(instance->stream, &sample, sizeof(sample), 0) != sizeof(sample))
+        return false;
+    instance->write_seq++;
+    const uint32_t backlog = instance->write_seq - instance->read_seq;
+    if(backlog > instance->backlog_peak) instance->backlog_peak = backlog;
+    return true;
+}
+
+static void subghz_worker_enqueue(SubGhzWorker* instance, LevelDuration sample) {
     if(instance->overrun) {
+        if(!subghz_worker_push(instance, level_duration_reset())) {
+            if(!level_duration_is_reset(sample)) instance->overrun_count++;
+            return;
+        }
         instance->overrun = false;
-        level_duration = level_duration_reset();
+        if(level_duration_is_reset(sample)) return;
     }
-    size_t ret =
-        furi_stream_buffer_send(instance->stream, &level_duration, sizeof(LevelDuration), 0);
-    if(sizeof(LevelDuration) != ret) {
+    if(!subghz_worker_push(instance, sample)) {
         instance->overrun = true;
-        instance->overrun_count++;
-    } else {
-        instance->write_seq++;
-        const uint32_t backlog = instance->write_seq - instance->read_seq;
-        if(backlog > instance->backlog_peak) instance->backlog_peak = backlog;
+        if(!level_duration_is_reset(sample)) instance->overrun_count++;
     }
 }
 
@@ -63,7 +71,7 @@ void subghz_worker_rx_callback(bool level, uint32_t duration, void* context) {
     if(!instance->running) return;
     if(!duration) {
         instance->filter_level_duration = level_duration_reset();
-        instance->overrun_count++;
+        instance->marker_count[level ? 1 : 0]++;
         subghz_worker_enqueue(instance, level_duration_reset());
         return;
     }
@@ -170,7 +178,7 @@ static int32_t subghz_worker_thread_callback(void* context) {
                 const uint32_t now = furi_get_tick();
                 if(now - instance->overrun_log_stamp >= furi_ms_to_ticks(1000)) {
                     instance->overrun_log_stamp = now;
-                    FURI_LOG_E(TAG, "Overrun buffer (%lu total)", instance->overrun_count);
+                    FURI_LOG_E(TAG, "RX discontinuity (%lu queue drops)", instance->overrun_count);
                 }
                 if(instance->overrun_callback) instance->overrun_callback(instance->context);
             } else {
@@ -195,10 +203,12 @@ static int32_t subghz_worker_thread_callback(void* context) {
             furi_log_print_format(
                 FuriLogLevelDebug,
                 TAG,
-                "RX %p: edges=%lu drops=%lu backlog_peak=%lu callback_max_ticks=%lu retune_discard=%lu",
+                "RX %p: edges=%lu drops=%lu lost=%lu flood=%lu backlog_peak=%lu callback_max_ticks=%lu retune_discard=%lu",
                 (void*)instance,
                 instance->edge_count,
                 instance->overrun_count,
+                instance->marker_count[0],
+                instance->marker_count[1],
                 instance->backlog_peak,
                 instance->callback_max_ticks,
                 instance->retune_discarded);
@@ -288,6 +298,8 @@ void subghz_worker_start(SubGhzWorker* instance) {
     furi_check(furi_stream_buffer_reset(instance->stream) == FuriStatusOk);
     instance->overrun = false;
     instance->overrun_count = 0;
+    instance->marker_count[0] = 0;
+    instance->marker_count[1] = 0;
     instance->edge_count = 0;
     instance->backlog_peak = 0;
     instance->callback_max_ticks = 0;
@@ -354,7 +366,7 @@ uint32_t subghz_worker_get_edge_count(SubGhzWorker* instance) {
 
 uint32_t subghz_worker_get_overrun_count(SubGhzWorker* instance) {
     furi_check(instance);
-    return instance->overrun_count;
+    return instance->overrun_count + instance->marker_count[0] + instance->marker_count[1];
 }
 
 void subghz_worker_set_filter(SubGhzWorker* instance, uint16_t timeout) {

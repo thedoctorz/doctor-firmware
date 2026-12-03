@@ -13,6 +13,7 @@ void subghz_scene_start_on_enter(void* context) {
     subghz_scene_plugin_release(subghz, &subghz->add_manually_plugin);
     subghz_scene_plugin_release(subghz, &subghz->clean_dupes_plugin);
     subghz_scene_plugin_release(subghz, &subghz->settings_manager_plugin);
+    subghz_scene_plugin_release(subghz, &subghz->settings_plugin);
     if(subghz->state_notifications == SubGhzNotificationStateStarting) {
         subghz->state_notifications = SubGhzNotificationStateIDLE;
     }
@@ -73,6 +74,7 @@ void subghz_scene_start_on_enter(void* context) {
         subghz->submenu, scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneStart));
 
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdMenu);
+    subghz_views_release_idle(subghz);
 }
 
 bool subghz_scene_start_on_event(void* context, SceneManagerEvent event) {

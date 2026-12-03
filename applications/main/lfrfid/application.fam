@@ -1,0 +1,34 @@
+App(
+    appid="lfrfid",
+    name="125 kHz RFID",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    targets=["f7"],
+    entry_point="lfrfid_app",
+    icon="A_125khz_14",
+    stack_size=2 * 1024,
+    order=20,
+    resources="resources",
+    # Settings pages ship as a separate .fal - keep their sources out of the app image.
+    # lfrfid_cli.c belongs to the CLI plugin, which is not shipped.
+    sources=["*.c*", "!plugins", "!lfrfid_cli.c"],
+    # lib/lfrfid is linked into this fap (not the firmware), so it costs no internal flash.
+    fap_libs=["assets", "lfrfid"],
+    fap_exclude_libs=["gcc"],
+    fap_icon_assets="icons",
+    fap_icon="icon.png",
+    fap_category="RFID",
+)
+
+App(
+    appid="lfrfid_settings",
+    targets=["f7"],
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="lfrfid_settings_plugin_ep",
+    requires=["lfrfid"],
+    sources=["plugins/settings/*.c"],
+    # Settings are file-backed (no shared state), so a private copy of the few
+    # lib/lfrfid accessors the pages call is safe and keeps them out of firmware.
+    fap_libs=["lfrfid"],
+    fap_exclude_libs=["gcc"],
+    fal_embedded=True,
+)

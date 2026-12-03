@@ -997,9 +997,17 @@ void subghz_cli_command_tx_from_file(PipeSide* pipe, FuriString* args, void* con
             if(is_init_protocol) {
                 status = subghz_transmitter_deserialize(transmitter, fff_data_file);
                 if(status != SubGhzProtocolStatusOk) {
-                    printf(
-                        "subghz tx_from_file: \033[0;31mError deserialize protocol\033[0m %d\r\n",
-                        status);
+                    if(status == SubGhzProtocolStatusErrorEncoderUnavailable) {
+                        printf(
+                            "subghz tx_from_file: Encoder unavailable. "
+                            "Check SD card and firmware resources.\r\n");
+                    } else if(status == SubGhzProtocolStatusErrorEncoderNoMemory) {
+                        printf("subghz tx_from_file: Not enough memory for transmission.\r\n");
+                    } else {
+                        printf(
+                            "subghz tx_from_file: \033[0;31mError deserialize protocol\033[0m %d\r\n",
+                            status);
+                    }
                     is_init_protocol = false;
                 }
             }
@@ -1012,7 +1020,7 @@ void subghz_cli_command_tx_from_file(PipeSide* pipe, FuriString* args, void* con
         } else {
             subghz_devices_sleep(device);
             subghz_devices_end(device);
-            subghz_transmitter_free(transmitter);
+            if(transmitter) subghz_transmitter_free(transmitter);
         }
 
     } while(false);

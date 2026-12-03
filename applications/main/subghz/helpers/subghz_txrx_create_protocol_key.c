@@ -1,5 +1,5 @@
-#include "subghz_txrx_i.h" // IWYU pragma: keep
-#include "subghz_txrx_create_protocol_key.h"
+#include <subghz/helpers/subghz_txrx_i.h> // IWYU pragma: keep
+#include <subghz/helpers/subghz_txrx_create_protocol_key.h>
 #include <lib/subghz/transmitter.h>
 #include <lib/subghz/protocols/protocol_items.h>
 #include <lib/subghz/protocols/keeloq.h>
@@ -73,7 +73,8 @@ bool subghz_txrx_gen_data_protocol_and_te(
     const char* protocol_name,
     uint64_t key,
     uint32_t bit,
-    uint32_t te) {
+    uint32_t te,
+    uint32_t gt) {
     furi_assert(instance);
     bool ret = false;
     if(subghz_txrx_gen_data_protocol(instance, preset_name, frequency, protocol_name, key, bit)) {
@@ -83,10 +84,8 @@ bool subghz_txrx_gen_data_protocol_and_te(
             ret = true;
         }
     }
-    if(ret) {
-        uint32_t guard_time = 30;
-        if(!flipper_format_update_uint32(
-               instance->fff_data, "Guard_time", (uint32_t*)&guard_time, 1)) {
+    if(ret && gt) {
+        if(!flipper_format_update_uint32(instance->fff_data, "Guard_time", (uint32_t*)&gt, 1)) {
             ret = false;
             FURI_LOG_E(TAG, "Unable to update Guard_time");
         }
@@ -163,7 +162,9 @@ bool subghz_txrx_gen_keeloq_seed_protocol(
 
         flipper_format_write_hex(txrx->fff_data, "Seed", seed_data, sizeof(uint32_t));
 
-        flipper_format_write_string_cstr(txrx->fff_data, "Manufacture", manufacture_name);
+        if(manufacture_name && manufacture_name[0] != '\0') {
+            flipper_format_write_string_cstr(txrx->fff_data, "Manufacture", manufacture_name);
+        }
     }
 
     subghz_transmitter_free(txrx->transmitter);
@@ -178,7 +179,10 @@ bool subghz_txrx_gen_nice_flor_s_protocol(
     uint32_t serial,
     uint8_t btn,
     uint16_t cnt,
-    bool nice_one) {
+    bool nice_one,
+    bool o_code,
+    uint16_t ic,
+    uint32_t cert) {
     SubGhzTxRx* txrx = context;
 
     bool res = false;
@@ -187,15 +191,24 @@ bool subghz_txrx_gen_nice_flor_s_protocol(
         subghz_transmitter_alloc_init(txrx->environment, SUBGHZ_PROTOCOL_NICE_FLOR_S_NAME);
     subghz_txrx_set_preset(txrx, preset_name, frequency, NULL, 0);
 
-    if(txrx->transmitter && subghz_protocol_nice_flor_s_create_data(
-                                subghz_transmitter_get_protocol_instance(txrx->transmitter),
-                                txrx->fff_data,
-                                serial,
-                                btn,
-                                cnt,
-                                txrx->preset,
-                                nice_one)) {
-        res = true;
+    if(txrx->transmitter) {
+        void* protocol = subghz_transmitter_get_protocol_instance(txrx->transmitter);
+        if(o_code) {
+            res = nice_one ? subghz_protocol_nice_o_one_create_data(
+                                 protocol, txrx->fff_data, serial, btn, cnt, ic, txrx->preset) :
+                             subghz_protocol_nice_o_create_data(
+                                 protocol, txrx->fff_data, serial, btn, cnt, ic, txrx->preset);
+            if(res && cert) {
+                uint8_t cert_data[3] = {
+                    (uint8_t)(cert >> 16), (uint8_t)(cert >> 8), (uint8_t)cert};
+                res = flipper_format_rewind(txrx->fff_data) &&
+                      flipper_format_insert_or_update_hex(
+                          txrx->fff_data, "Cert", cert_data, sizeof(cert_data));
+            }
+        } else {
+            res = subghz_protocol_nice_flor_s_create_data(
+                protocol, txrx->fff_data, serial, btn, cnt, txrx->preset, nice_one);
+        }
     }
 
     subghz_transmitter_free(txrx->transmitter);
@@ -429,6 +442,39 @@ bool subghz_txrx_gen_beninca_arc_protocol(
     return res;
 }
 
+bool subghz_txrx_gen_belkorn_protocol(
+    void* context,
+    const char* preset_name,
+    uint32_t frequency,
+    const uint8_t serial[5],
+    uint8_t btn,
+    uint16_t cnt) {
+    SubGhzTxRx* txrx = context;
+
+    bool res = false;
+
+    const uint64_t serial36 = ((uint64_t)(serial[0] & 0x0F) << 32) | ((uint64_t)serial[1] << 24) |
+                              ((uint64_t)serial[2] << 16) | ((uint64_t)serial[3] << 8) | serial[4];
+
+    txrx->transmitter =
+        subghz_transmitter_alloc_init(txrx->environment, SUBGHZ_PROTOCOL_BELKORN_NAME);
+    subghz_txrx_set_preset(txrx, preset_name, frequency, NULL, 0);
+
+    if(txrx->transmitter && subghz_protocol_belkorn_create_data(
+                                subghz_transmitter_get_protocol_instance(txrx->transmitter),
+                                txrx->fff_data,
+                                serial36,
+                                btn,
+                                cnt,
+                                txrx->preset)) {
+        res = true;
+    }
+
+    subghz_transmitter_free(txrx->transmitter);
+
+    return res;
+}
+
 bool subghz_txrx_gen_jarolift_protocol(
     void* context,
     const char* preset_name,
@@ -512,6 +558,7 @@ bool subghz_txrx_gen_secplus_v2_protocol(
             instance->preset);
         ret = true;
     }
+    subghz_transmitter_free(instance->transmitter);
     return ret;
 }
 
@@ -556,6 +603,36 @@ bool subghz_txrx_gen_phoenix_v2_protocol(
                                 subghz_transmitter_get_protocol_instance(txrx->transmitter),
                                 txrx->fff_data,
                                 serial,
+                                cnt,
+                                txrx->preset)) {
+        res = true;
+    }
+
+    subghz_transmitter_free(txrx->transmitter);
+
+    return res;
+}
+
+bool subghz_txrx_gen_prastel_protocol(
+    void* context,
+    const char* preset_name,
+    uint32_t frequency,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt) {
+    SubGhzTxRx* txrx = context;
+
+    bool res = false;
+
+    txrx->transmitter =
+        subghz_transmitter_alloc_init(txrx->environment, SUBGHZ_PROTOCOL_PRASTEL_NAME);
+    subghz_txrx_set_preset(txrx, preset_name, frequency, NULL, 0);
+
+    if(txrx->transmitter && subghz_protocol_prastel_create_data(
+                                subghz_transmitter_get_protocol_instance(txrx->transmitter),
+                                txrx->fff_data,
+                                serial,
+                                btn,
                                 cnt,
                                 txrx->preset)) {
         res = true;

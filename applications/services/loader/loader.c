@@ -671,10 +671,23 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
 // process messages
 
 static void loader_do_menu_show(Loader* loader, LoaderMenuStartView start_view) {
-    if(!loader->loader_menu) {
+    if(!loader->loader_menu && !loader->menu_restore.name) {
         loader->loader_menu = loader_menu_alloc(
-            loader_menu_closed_callback, loader, start_view, loader->menu_style.style);
+            loader_menu_closed_callback, loader, start_view, loader->menu_style.style, NULL);
     }
+}
+
+static void loader_do_restore_menu(Loader* loader) {
+    if(!loader->menu_restore.name || loader->app.thread || loader->loader_applications) return;
+
+    loader->loader_menu = loader_menu_alloc(
+        loader_menu_closed_callback,
+        loader,
+        loader->menu_restore.start_view,
+        loader->menu_style.style,
+        &loader->menu_restore);
+    free(loader->menu_restore.name);
+    loader->menu_restore.name = NULL;
 }
 
 static void loader_menu_style_load(LoaderMenuStyle* menu_style) {
@@ -730,13 +743,6 @@ static void loader_do_set_menu_style(Loader* loader, const char* name) {
     }
 }
 
-static void loader_do_menu_closed(Loader* loader) {
-    if(loader->loader_menu) {
-        loader_menu_free(loader->loader_menu);
-        loader->loader_menu = NULL;
-    }
-}
-
 static void loader_do_applications_show(Loader* loader) {
     if(!loader->loader_applications) {
         loader->loader_applications =
@@ -749,6 +755,7 @@ static void loader_do_applications_closed(Loader* loader) {
         loader_applications_free(loader->loader_applications);
         loader->loader_applications = NULL;
     }
+    loader_do_restore_menu(loader);
 }
 
 static bool loader_do_is_locked(Loader* loader) {
@@ -947,6 +954,25 @@ static void loader_do_emit_queue_empty_event(Loader* loader) {
     LoaderEvent event;
     event.type = LoaderEventTypeNoMoreAppsInQueue;
     furi_pubsub_publish(loader->pubsub, &event);
+    loader_do_restore_menu(loader);
+}
+
+static void loader_do_menu_closed(Loader* loader) {
+    if(!loader->loader_menu) return;
+
+    LoaderMenuLaunch launch = loader_menu_free(loader->loader_menu);
+    loader->loader_menu = NULL;
+    if(!launch.name) return;
+
+    loader->menu_restore = launch;
+    FuriString* error_message = furi_string_alloc();
+    const LoaderMessageLoaderStatusResult status =
+        loader_do_start_by_name(loader, launch.name, NULL, error_message);
+    if(status.value != LoaderStatusOk) {
+        loader_show_gui_error(status, launch.name, error_message);
+        loader_do_emit_queue_empty_event(loader);
+    }
+    furi_string_free(error_message);
 }
 
 static bool loader_do_deferred_launch(Loader* loader, LoaderDeferredLaunchRecord* record);

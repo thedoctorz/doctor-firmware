@@ -29,6 +29,10 @@
 #define SUBGHZ_LAST_SETTING_FIELD_READ_RAW_AUTO                     "ReadRawAuto"
 #define SUBGHZ_LAST_SETTING_FIELD_DISABLED_PROTOCOLS                "DisabledProtocols"
 
+#define SUBGHZ_LAST_SETTING_IGNORE_FILTER_MASK                                               \
+    (SubGhzProtocolFlag_ReversRB2 | SubGhzProtocolFlag_Alarms | SubGhzProtocolFlag_Sensors | \
+     SubGhzProtocolFlag_Princeton | SubGhzProtocolFlag_NiceFlorS)
+
 SubGhzLastSettings* subghz_last_settings_alloc(void) {
     SubGhzLastSettings* instance = malloc(sizeof(SubGhzLastSettings));
     instance->disabled_protocols = furi_string_alloc();
@@ -130,6 +134,7 @@ void subghz_last_settings_load(SubGhzLastSettings* instance, size_t preset_count
                    1)) {
                 flipper_format_rewind(fff_data_file);
             }
+            instance->ignore_filter &= SUBGHZ_LAST_SETTING_IGNORE_FILTER_MASK;
             if(!flipper_format_read_uint32(
                    fff_data_file, SUBGHZ_LAST_SETTING_FIELD_FILTER, &instance->filter, 1)) {
                 flipper_format_rewind(fff_data_file);
@@ -280,10 +285,7 @@ bool subghz_last_settings_save(SubGhzLastSettings* instance) {
             break;
         }
         if(!flipper_format_write_bool(
-               file,
-               SUBGHZ_LAST_SETTING_FIELD_PROTOCOL_FOLDERS,
-               &instance->protocol_folders,
-               1)) {
+               file, SUBGHZ_LAST_SETTING_FIELD_PROTOCOL_FOLDERS, &instance->protocol_folders, 1)) {
             break;
         }
         if(!flipper_format_write_bool(

@@ -4,6 +4,8 @@
 #include "registry.h"
 #include "blocks/encoder.h"
 #include "protocols/vag.h"
+#include "protocols/nice_flor_s.h"
+#include "protocols/toyota.h"
 
 struct SubGhzTransmitter {
     const SubGhzProtocol* protocol;
@@ -23,6 +25,10 @@ SubGhzTransmitter*
         instance = malloc(sizeof(SubGhzTransmitter));
         instance->protocol = protocol;
         instance->protocol_instance = instance->protocol->encoder->alloc(environment);
+        if(!instance->protocol_instance) {
+            free(instance);
+            instance = NULL;
+        }
     }
     return instance;
 }
@@ -80,6 +86,14 @@ bool subghz_transmitter_get_upload(
 
     if(!strcmp(instance->protocol->name, SUBGHZ_PROTOCOL_VAG_NAME)) {
         return subghz_protocol_encoder_vag_get_upload(instance->protocol_instance, upload, size);
+    }
+    if(!strcmp(instance->protocol->name, SUBGHZ_PROTOCOL_TOYOTA_NAME)) {
+        return subghz_protocol_encoder_toyota_get_upload_view(
+            instance->protocol_instance, upload, size);
+    }
+    if(!strcmp(instance->protocol->name, SUBGHZ_PROTOCOL_NICE_FLOR_S_NAME)) {
+        return subghz_protocol_encoder_nice_flor_s_get_upload_view(
+            instance->protocol_instance, upload, size);
     }
 
     return subghz_protocol_blocks_get_upload_from_encoder(

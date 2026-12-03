@@ -1,3 +1,4 @@
+#include <lib/subghz/captured_press.h>
 #include "cc1101_ext.h"
 #include <lib/subghz/devices/cc1101_configs.h>
 
@@ -102,6 +103,7 @@ typedef struct {
     bool event_was_enabled;
     bool stopping;
     bool flooding;
+    bool raw;
     uint32_t service_ticks;
 } SubGhzDeviceCC1101ExtAsyncRx;
 
@@ -391,6 +393,8 @@ bool subghz_device_cc1101_ext_alloc(SubGhzDeviceConf* conf) {
     }
 
     subghz_device_cc1101_ext->async_rx.capture_delta_duration = 0;
+    subghz_device_cc1101_ext->async_rx.timestamps = NULL;
+    subghz_device_cc1101_ext->async_rx.levels = NULL;
 
     furi_hal_spi_bus_handle_init(subghz_device_cc1101_ext->spi_bus_handle);
 
@@ -414,6 +418,8 @@ void subghz_device_cc1101_ext_free(void) {
     subghz_device_cc1101_ext_shadow_invalidate();
     subghz_device_cc1101_ext_hop_cache_reset();
 
+    free(subghz_device_cc1101_ext->async_rx.timestamps);
+    free(subghz_device_cc1101_ext->async_rx.levels);
     free(subghz_device_cc1101_ext);
     subghz_device_cc1101_ext = NULL;
 }
@@ -427,9 +433,11 @@ void subghz_device_cc1101_ext_set_async_mirror_pin(const GpioPin* pin) {
             furi_hal_gpio_init(previous, GpioModeAnalog, GpioPullNo, GpioSpeedLow);
         if(pin) {
             furi_hal_gpio_init(pin, GpioModeOutputPushPull, GpioPullNo, GpioSpeedVeryHigh);
-            LL_DMA_ClearFlag_TC5(DMA2);
-            LL_DMA_EnableIT_TC(DMA2, LL_DMA_CHANNEL_5);
-        } else {
+            if(!subghz_device_cc1101_ext->async_rx.raw) {
+                LL_DMA_ClearFlag_TC5(DMA2);
+                LL_DMA_EnableIT_TC(DMA2, LL_DMA_CHANNEL_5);
+            }
+        } else if(!subghz_device_cc1101_ext->async_rx.raw) {
             LL_DMA_DisableIT_TC(DMA2, LL_DMA_CHANNEL_5);
         }
     }
@@ -925,7 +933,7 @@ static void subghz_device_cc1101_ext_capture_drain(void) {
             rx->read_index = end;
         rx->discard_next = true;
         if((!flood || !rx->flooding) && rx->capture_callback)
-            rx->capture_callback(false, 0, rx->capture_callback_context);
+            rx->capture_callback(flood && !lost, 0, rx->capture_callback_context);
         rx->flooding = flood;
         return;
     }
@@ -967,8 +975,8 @@ static void subghz_device_cc1101_ext_capture_timer_ISR(void* context) {
 
 static void subghz_device_cc1101_ext_capture_dma_start(void) {
     SubGhzDeviceCC1101ExtAsyncRx* rx = &subghz_device_cc1101_ext->async_rx;
-    rx->timestamps = malloc(CC1101_RX_SAMPLES * sizeof(uint16_t));
-    rx->levels = malloc(CC1101_RX_SAMPLES * 3u * sizeof(uint8_t));
+    if(!rx->timestamps) rx->timestamps = malloc(CC1101_RX_SAMPLES * sizeof(uint16_t));
+    if(!rx->levels) rx->levels = malloc(CC1101_RX_SAMPLES * 3u * sizeof(uint8_t));
     rx->read_index = 0;
     rx->clear_mask = LL_EXTI_LINE_2;
     rx->irq_was_enabled = NVIC_GetEnableIRQ(EXTI2_IRQn);
@@ -1053,15 +1061,27 @@ static void subghz_device_cc1101_ext_capture_dma_stop(void) {
     LL_EXTI_ClearFlag_0_31(LL_EXTI_LINE_2);
     NVIC_ClearPendingIRQ(EXTI2_IRQn);
     if(rx->irq_was_enabled) NVIC_EnableIRQ(EXTI2_IRQn);
-    free(rx->timestamps);
-    free(rx->levels);
-    rx->timestamps = NULL;
-    rx->levels = NULL;
 }
 
-void subghz_device_cc1101_ext_start_async_rx(
+static void subghz_device_cc1101_ext_capture_raw_ISR(void* context) {
+    UNUSED(context);
+    if(!subghz_device_cc1101_ext->hop_blank) {
+        const bool high = furi_hal_gpio_read(subghz_device_cc1101_ext->g0_pin);
+        if(subghz_device_cc1101_ext->async_mirror_pin)
+            furi_hal_gpio_write(subghz_device_cc1101_ext->async_mirror_pin, high);
+        const uint32_t duration = LL_TIM_GetCounter(TIM17) << 1;
+        SubGhzDeviceCC1101ExtAsyncRx* rx = &subghz_device_cc1101_ext->async_rx;
+        if(duration && rx->capture_callback)
+            rx->capture_callback(!high, duration, rx->capture_callback_context);
+    }
+
+    LL_TIM_SetCounter(TIM17, 4);
+}
+
+static void subghz_device_cc1101_ext_start_async_rx_impl(
     SubGhzDeviceCC1101ExtCaptureCallback callback,
-    void* context) {
+    void* context,
+    bool raw) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateIdle);
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateAsyncRx;
 
@@ -1069,6 +1089,7 @@ void subghz_device_cc1101_ext_start_async_rx(
 
     subghz_device_cc1101_ext->async_rx.capture_callback = callback;
     subghz_device_cc1101_ext->async_rx.capture_callback_context = context;
+    subghz_device_cc1101_ext->async_rx.raw = raw;
     subghz_device_cc1101_ext->async_rx.timer_ticks = 0;
     subghz_device_cc1101_ext->async_rx.last_ticks = 0;
     subghz_device_cc1101_ext->async_rx.idle_wraps = 0;
@@ -1098,6 +1119,16 @@ void subghz_device_cc1101_ext_start_async_rx(
         subghz_device_cc1101_ext->g0_pin, GpioModeInterruptRiseFall, GpioPullUp, GpioSpeedVeryHigh);
     furi_hal_gpio_remove_int_callback(subghz_device_cc1101_ext->g0_pin);
 
+    if(raw) {
+        LL_TIM_SetCounter(TIM17, 0);
+        LL_TIM_EnableCounter(TIM17);
+        subghz_device_cc1101_ext_start_debug();
+        furi_hal_gpio_add_int_callback(
+            subghz_device_cc1101_ext->g0_pin, subghz_device_cc1101_ext_capture_raw_ISR, NULL);
+        subghz_device_cc1101_ext_rx();
+        return;
+    }
+
     // Start the overflow extension before accepting capture edges.
     LL_TIM_SetCounter(TIM17, 0);
     LL_TIM_ClearFlag_UPDATE(TIM17);
@@ -1120,6 +1151,18 @@ void subghz_device_cc1101_ext_start_async_rx(
 
     //Clear the variable after the end of the session
     subghz_device_cc1101_ext->async_rx.capture_delta_duration = 0;
+}
+
+void subghz_device_cc1101_ext_start_async_rx(
+    SubGhzDeviceCC1101ExtCaptureCallback callback,
+    void* context) {
+    subghz_device_cc1101_ext_start_async_rx_impl(callback, context, false);
+}
+
+void subghz_device_cc1101_ext_start_async_rx_raw(
+    SubGhzDeviceCC1101ExtCaptureCallback callback,
+    void* context) {
+    subghz_device_cc1101_ext_start_async_rx_impl(callback, context, true);
 }
 
 static SubGhzDeviceCC1101ExtFscalEntry*
@@ -1302,13 +1345,17 @@ void subghz_device_cc1101_ext_hop_resume(void) {
     if(subghz_device_cc1101_ext->state != SubGhzDeviceCC1101ExtStateAsyncRx) return;
     FURI_CRITICAL_ENTER();
     SubGhzDeviceCC1101ExtAsyncRx* rx = &subghz_device_cc1101_ext->async_rx;
-    rx->read_index =
-        ((CC1101_RX_SAMPLES * 3u - LL_DMA_GetDataLength(DMA2, LL_DMA_CHANNEL_4)) / 3u) %
-        CC1101_RX_SAMPLES;
-    LL_DMA_ClearFlag_GI4(DMA2);
-    rx->last_ticks = subghz_device_cc1101_ext_capture_now();
-    rx->idle_wraps = 0;
-    rx->discard_next = true;
+    if(rx->raw) {
+        LL_TIM_SetCounter(TIM17, 4);
+    } else {
+        rx->read_index =
+            ((CC1101_RX_SAMPLES * 3u - LL_DMA_GetDataLength(DMA2, LL_DMA_CHANNEL_4)) / 3u) %
+            CC1101_RX_SAMPLES;
+        LL_DMA_ClearFlag_GI4(DMA2);
+        rx->last_ticks = subghz_device_cc1101_ext_capture_now();
+        rx->idle_wraps = 0;
+        rx->discard_next = true;
+    }
     subghz_device_cc1101_ext->hop_blank = false;
     FURI_CRITICAL_EXIT();
 }
@@ -1335,6 +1382,7 @@ bool subghz_device_cc1101_ext_hop_get_shadow(uint8_t* out) {
     return true;
 }
 
+
 void subghz_device_cc1101_ext_stop_async_rx(void) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateAsyncRx);
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateIdle;
@@ -1344,10 +1392,12 @@ void subghz_device_cc1101_ext_stop_async_rx(void) {
 
     FURI_CRITICAL_ENTER();
     furi_hal_gpio_remove_int_callback(subghz_device_cc1101_ext->g0_pin);
-    LL_TIM_DisableIT_UPDATE(TIM17);
-    LL_TIM_DisableIT_CC1(TIM17);
-    subghz_device_cc1101_ext_capture_dma_stop();
-    furi_hal_interrupt_set_isr(FuriHalInterruptIdTim1TrgComTim17, NULL, NULL);
+    if(!subghz_device_cc1101_ext->async_rx.raw) {
+        LL_TIM_DisableIT_UPDATE(TIM17);
+        LL_TIM_DisableIT_CC1(TIM17);
+        subghz_device_cc1101_ext_capture_dma_stop();
+        furi_hal_interrupt_set_isr(FuriHalInterruptIdTim1TrgComTim17, NULL, NULL);
+    }
     furi_hal_bus_disable(FuriHalBusTIM17);
 
     // Stop debug
@@ -1441,7 +1491,7 @@ static void subghz_device_cc1101_ext_async_tx_refill(uint32_t* buffer, size_t sa
             if(duration < 4) duration = 4;
             // Divide by 2 since timer resolution is 2us
             // Subtract 1 since we counting from 0
-            *buffer = (duration >> 1) - 1;
+            *buffer = subghz_captured_press_active() ? duration - 1U : (duration >> 1) - 1U;
             buffer++;
             samples--;
         }
@@ -1471,19 +1521,40 @@ static void subghz_device_cc1101_ext_async_tx_dma_isr(void* context) {
 #endif
 }
 
+static void subghz_device_cc1101_ext_press_off(void) {
+    subghz_device_cc1101_ext_idle();
+    furi_hal_spi_acquire(subghz_device_cc1101_ext->spi_bus_handle);
+    cc1101_strobe(subghz_device_cc1101_ext->spi_bus_handle, CC1101_STROBE_SFSTXON);
+    subghz_device_cc1101_ext_wait_state(CC1101StateFSTXON, "FSTXON");
+    furi_hal_spi_release(subghz_device_cc1101_ext->spi_bus_handle);
+}
+
+static bool subghz_device_cc1101_ext_dma_start(SubGhzDeviceCC1101ExtCallback callback, void* context, uint32_t deadline);
+static bool subghz_device_cc1101_ext_dma_complete(void);
+static void subghz_device_cc1101_ext_dma_stop(void);
+
 bool subghz_device_cc1101_ext_start_async_tx(SubGhzDeviceCC1101ExtCallback callback, void* context) {
+    if(subghz_device_cc1101_ext->regulation != SubGhzDeviceCC1101ExtRegulationTxRx) return false;
+    if(subghz_captured_press_start(callback, context, subghz_device_cc1101_ext_dma_start,
+        subghz_device_cc1101_ext_dma_complete, subghz_device_cc1101_ext_dma_stop, subghz_device_cc1101_ext_press_off)) return true;
+    return subghz_device_cc1101_ext_dma_start(callback, context, 0);
+}
+
+static bool subghz_device_cc1101_ext_dma_start(SubGhzDeviceCC1101ExtCallback callback, void* context, uint32_t deadline) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateIdle);
     furi_assert(callback);
 
     //If transmission is prohibited by regional settings
     if(subghz_device_cc1101_ext->regulation != SubGhzDeviceCC1101ExtRegulationTxRx) return false;
 
+
+
     subghz_device_cc1101_ext->async_tx.callback = callback;
     subghz_device_cc1101_ext->async_tx.callback_context = context;
 
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateAsyncTx;
 
-    subghz_device_cc1101_ext->async_tx.buffer =
+    if(!subghz_device_cc1101_ext->async_tx.buffer) subghz_device_cc1101_ext->async_tx.buffer =
         malloc(SUBGHZ_DEVICE_CC1101_EXT_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
 
     // use first DMA to update timer TIM17 durations, but TIM17 have not output chanel
@@ -1518,11 +1589,10 @@ bool subghz_device_cc1101_ext_start_async_tx(SubGhzDeviceCC1101ExtCallback callb
     furi_hal_bus_enable(FuriHalBusTIM17);
 
     // Configure TIM 17
-    // Set the timer resolution to 2 us
     LL_TIM_SetCounterMode(TIM17, LL_TIM_COUNTERMODE_UP);
     LL_TIM_SetClockDivision(TIM17, LL_TIM_CLOCKDIVISION_DIV1);
     LL_TIM_SetAutoReload(TIM17, 500);
-    LL_TIM_SetPrescaler(TIM17, (64 << 1) - 1);
+    LL_TIM_SetPrescaler(TIM17, (subghz_captured_press_active() ? 64U : 128U) - 1U);
     LL_TIM_SetClockSource(TIM17, LL_TIM_CLOCKSOURCE_INTERNAL);
     LL_TIM_DisableARRPreload(TIM17);
 
@@ -1574,6 +1644,19 @@ bool subghz_device_cc1101_ext_start_async_tx(SubGhzDeviceCC1101ExtCallback callb
     // Start counter
     LL_TIM_EnableDMAReq_UPDATE(TIM17);
 
+    if(subghz_captured_press_active()) {
+        LL_DMA_DisableChannel(SUBGHZ_DEVICE_CC1101_EXT_DMA_CH4_DEF);
+        LL_TIM_GenerateEvent_UPDATE(TIM17);
+        const GpioPin* data_gpio = subghz_device_cc1101_ext->g0_pin;
+        const bool inverted = subghz_captured_press_inverted();
+        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[0] = inverted ?
+            (uint32_t)data_gpio->pin << GPIO_NUMBER : (uint32_t)data_gpio->pin;
+        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[1] = inverted ?
+            (uint32_t)data_gpio->pin : (uint32_t)data_gpio->pin << GPIO_NUMBER;
+        furi_hal_gpio_write(data_gpio, !inverted);
+        LL_DMA_EnableChannel(SUBGHZ_DEVICE_CC1101_EXT_DMA_CH4_DEF);
+    }
+    if(deadline) while((int32_t)(DWT->CYCCNT - deadline) < 0) { }
     subghz_device_cc1101_ext_tx();
 
     LL_TIM_SetCounter(TIM17, 0);
@@ -1583,11 +1666,28 @@ bool subghz_device_cc1101_ext_start_async_tx(SubGhzDeviceCC1101ExtCallback callb
 }
 
 bool subghz_device_cc1101_ext_is_async_tx_complete(void) {
+    if(subghz_captured_press_active()) return subghz_captured_press_complete();
+    return subghz_device_cc1101_ext_dma_complete();
+}
+
+static bool subghz_device_cc1101_ext_dma_complete(void) {
     return (subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateAsyncTx) &&
            (LL_TIM_GetAutoReload(TIM17) == 0);
 }
 
 void subghz_device_cc1101_ext_stop_async_tx(void) {
+    if(subghz_captured_press_active()) {
+        subghz_captured_press_stop();
+        free(subghz_device_cc1101_ext->async_tx.buffer);
+        subghz_device_cc1101_ext->async_tx.buffer = NULL;
+        subghz_device_cc1101_ext_idle();
+        subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateIdle;
+        return;
+    }
+    subghz_device_cc1101_ext_dma_stop();
+}
+
+static void subghz_device_cc1101_ext_dma_stop(void) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateAsyncTx);
 
     // Shutdown radio
@@ -1611,7 +1711,10 @@ void subghz_device_cc1101_ext_stop_async_tx(void) {
         LL_DMA_DisableChannel(SUBGHZ_DEVICE_CC1101_EXT_DMA_CH5_DEF);
     }
 
-    free(subghz_device_cc1101_ext->async_tx.buffer);
+    if(!subghz_captured_press_active()) {
+        free(subghz_device_cc1101_ext->async_tx.buffer);
+        subghz_device_cc1101_ext->async_tx.buffer = NULL;
+    }
 
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateIdle;
 }

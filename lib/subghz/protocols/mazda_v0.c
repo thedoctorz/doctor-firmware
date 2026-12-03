@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "mazda_v0.h"
+#include "common.h"
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <furi_hal.h>
 #include <string.h>
@@ -63,6 +65,8 @@ typedef struct SubGhzProtocolEncoderMazdaV0 {
     uint32_t count;
 } SubGhzProtocolEncoderMazdaV0;
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderMazdaV0);
+
 typedef enum {
     MazdaV0DecoderStepReset = 0,
     MazdaV0DecoderStepPreamble = 5,
@@ -100,7 +104,7 @@ static SubGhzProtocolStatus mazda_v0_write_display(
 
 const SubGhzProtocolDecoder subghz_protocol_mazda_v0_decoder = {
     .alloc = subghz_protocol_decoder_mazda_v0_alloc,
-    .free = subghz_protocol_decoder_mazda_v0_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_mazda_v0_feed,
     .reset = subghz_protocol_decoder_mazda_v0_reset,
     .get_hash_data = subghz_protocol_decoder_mazda_v0_get_hash_data,
@@ -111,10 +115,10 @@ const SubGhzProtocolDecoder subghz_protocol_mazda_v0_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_mazda_v0_encoder = {
     .alloc = subghz_protocol_encoder_mazda_v0_alloc,
-    .free = subghz_protocol_encoder_mazda_v0_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_mazda_v0_deserialize,
-    .stop = subghz_protocol_encoder_mazda_v0_stop,
-    .yield = subghz_protocol_encoder_mazda_v0_yield,
+    .stop = subghz_protocol_encoder_common_stop,
+    .yield = subghz_protocol_encoder_common_yield,
 };
 
 const SubGhzProtocol subghz_protocol_mazda_v0 = {
@@ -380,40 +384,7 @@ void* subghz_protocol_encoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_mazda_v0_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderMazdaV0* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
-void subghz_protocol_encoder_mazda_v0_stop(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderMazdaV0* instance = context;
-    instance->encoder.is_running = false;
-}
-
-LevelDuration subghz_protocol_encoder_mazda_v0_yield(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderMazdaV0* instance = context;
-
-    if(instance->encoder.repeat == 0 || !instance->encoder.is_running) {
-        instance->encoder.is_running = false;
-        return level_duration_reset();
-    }
-
-    LevelDuration ret = instance->encoder.upload[instance->encoder.front];
-
-    if(++instance->encoder.front == instance->encoder.size_upload) {
-        if(!subghz_block_generic_global.endless_tx) instance->encoder.repeat--;
-        instance->encoder.front = 0;
-    }
-
-    return ret;
-}
-
-SubGhzProtocolStatus
-    subghz_protocol_encoder_mazda_v0_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(mazda_v0)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderMazdaV0* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -517,11 +488,6 @@ void* subghz_protocol_decoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_mazda_v0_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 uint8_t subghz_protocol_decoder_mazda_v0_get_hash_data(void* context) {

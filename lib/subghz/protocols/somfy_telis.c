@@ -327,6 +327,8 @@ SubGhzProtocolStatus
     SubGhzProtocolEncoderSomfyTelis* instance = context;
     SubGhzProtocolStatus res = SubGhzProtocolStatusError;
     do {
+        // The upload is sized for exactly this bit count, and the bit loop counter is a
+        // uint8_t - a key file carrying any other Bit value walks off the buffer
         if(SubGhzProtocolStatusOk !=
            subghz_block_generic_deserialize_check_count_bit(
                &instance->generic,

@@ -95,7 +95,12 @@ static void subghz_scene_receiver_dual_add(
     SubGhzHistory* history = subghz->history;
     SubGhzRadioPreset preset = external ? subghz_txrx_dual_get_preset_ext(subghz->txrx) :
                                           subghz_txrx_dual_get_preset_int(subghz->txrx);
-    if(subghz_history_add_to_history_source(history, decoder_base, &preset, source)) {
+    if(subghz_history_add_to_history_source(
+           history,
+           decoder_base,
+           &preset,
+           source,
+           subghz_txrx_get_air_time_ms(subghz->txrx, source))) {
         subghz_scene_receiver_dual_log_frame(decoder_base, source);
     }
     if(!(decoder_base->protocol->flag & (SubGhzProtocolFlag_RAW | SubGhzProtocolFlag_BinRAW))) {
@@ -126,29 +131,12 @@ static void subghz_scene_receiver_dual_present_pending(SubGhz* subghz) {
     const uint16_t count = subghz_history_get_item(history);
     const bool added = subghz->rx_presented < count;
     if(added) {
-        FuriString* name = furi_string_alloc();
-        FuriString* time = furi_string_alloc();
-        FuriString* label = furi_string_alloc();
         const uint16_t end = MIN(count, subghz->rx_presented + 4);
         while(subghz->rx_presented < end) {
             const uint16_t idx = subghz->rx_presented++;
-            subghz_history_get_text_item_menu(history, name, idx);
-            subghz_history_get_time_item_menu(history, time, idx);
-            furi_string_printf(
-                label,
-                "%s%s",
-                subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, idx)),
-                furi_string_get_cstr(name));
             subghz_view_receiver_add_item_to_menu(
-                subghz->subghz_receiver,
-                furi_string_get_cstr(label),
-                furi_string_get_cstr(time),
-                subghz_history_get_type_protocol(history, idx),
-                subghz_history_get_button_icon(history, idx));
+                subghz->subghz_receiver, history, idx, subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, idx)));
         }
-        furi_string_free(label);
-        furi_string_free(time);
-        furi_string_free(name);
         subghz->state_notifications = SubGhzNotificationStateRxDone;
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateAddKey);
         subghz_view_receiver_set_dual_dashboard(subghz->subghz_receiver, false);
@@ -173,9 +161,6 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
     SubGhzHistory* history = subghz->history;
     subghz_txrx_dual_rx_stop(subghz->txrx);
 
-    FuriString* item_name = furi_string_alloc();
-    FuriString* item_time = furi_string_alloc();
-    FuriString* prefixed = furi_string_alloc();
 
     if(subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateIDLE) {
         subghz_txrx_dual_set_preset_int(
@@ -193,29 +178,23 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
 
     subghz_view_receiver_set_mode(subghz->subghz_receiver, SubGhzViewReceiverModeLive);
 
-    // Rebuild the merged list from history (with each item's I/E prefix)
-    subghz_view_receiver_exit(subghz->subghz_receiver);
-    for(uint16_t i = 0; i < subghz_history_get_item(history); i++) {
-        furi_string_reset(item_name);
-        furi_string_reset(item_time);
-        subghz_history_get_text_item_menu(history, item_name, i);
-        subghz_history_get_time_item_menu(history, item_time, i);
-        furi_string_printf(
-            prefixed,
-            "%s%s",
-            subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, i)),
-            furi_string_get_cstr(item_name));
+    subghz_history_compact(history);
+    const uint16_t history_count = subghz_history_get_item(history);
+    const bool list_in_sync =
+        history_count > 0 && subghz->rx_list_owner == 2 &&
+        subghz->rx_presented == history_count &&
+        subghz_view_receiver_get_item_count(subghz->subghz_receiver) == history_count;
+    if(list_in_sync) {
+        subghz_view_receiver_exit_keep_items(subghz->subghz_receiver);
+    } else {
+        subghz_view_receiver_exit(subghz->subghz_receiver);
+    }
+    subghz->rx_list_owner = 2;
+    for(uint16_t i = 0; !list_in_sync && i < history_count; i++) {
         subghz_view_receiver_add_item_to_menu(
-            subghz->subghz_receiver,
-            furi_string_get_cstr(prefixed),
-            furi_string_get_cstr(item_time),
-            subghz_history_get_type_protocol(history, i),
-            subghz_history_get_button_icon(history, i));
+            subghz->subghz_receiver, history, i, subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, i)));
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateAddKey);
     }
-    furi_string_free(prefixed);
-    furi_string_free(item_name);
-    furi_string_free(item_time);
 
     subghz_view_receiver_set_callback(
         subghz->subghz_receiver, subghz_scene_receiver_dual_callback, subghz);
@@ -256,6 +235,7 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
     subghz_view_receiver_set_lock(subghz->subghz_receiver, subghz_is_locked(subghz));
 
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdReceiver);
+    subghz_views_release_idle(subghz);
 }
 
 bool subghz_scene_receiver_dual_on_event(void* context, SceneManagerEvent event) {

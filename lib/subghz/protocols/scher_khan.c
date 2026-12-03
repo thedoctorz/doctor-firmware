@@ -1,4 +1,5 @@
 #include "scher_khan.h"
+#include "common.h"
 
 //https://phreakerclub.com/72
 //https://phreakerclub.com/forum/showthread.php?t=7&page=2
@@ -24,6 +25,8 @@ struct SubGhzProtocolDecoderScherKhan {
     const char* protocol_name;
 };
 
+SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(struct SubGhzProtocolDecoderScherKhan);
+
 typedef enum {
     ScherKhanDecoderStepReset = 0,
     ScherKhanDecoderStepCheckPreambula,
@@ -33,12 +36,12 @@ typedef enum {
 
 const SubGhzProtocolDecoder subghz_protocol_scher_khan_decoder = {
     .alloc = subghz_protocol_decoder_scher_khan_alloc,
-    .free = subghz_protocol_decoder_scher_khan_free,
+    .free = subghz_protocol_decoder_common_free,
 
     .feed = subghz_protocol_decoder_scher_khan_feed,
     .reset = subghz_protocol_decoder_scher_khan_reset,
 
-    .get_hash_data = subghz_protocol_decoder_scher_khan_get_hash_data,
+    .get_hash_data = subghz_protocol_decoder_common_get_hash_data,
     .serialize = subghz_protocol_decoder_scher_khan_serialize,
     .deserialize = subghz_protocol_decoder_scher_khan_deserialize,
     .get_string = subghz_protocol_decoder_scher_khan_get_string,
@@ -69,11 +72,6 @@ void* subghz_protocol_decoder_scher_khan_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_scher_khan_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_scher_khan_reset(void* context) {
@@ -289,11 +287,4 @@ void subghz_protocol_decoder_scher_khan_get_string(void* context, FuriString* ou
         instance->generic.btn,
         (unsigned long)instance->generic.cnt,
         instance->protocol_name);
-}
-
-uint8_t subghz_protocol_decoder_scher_khan_get_hash_data(void* context) {
-    furi_check(context);
-    SubGhzProtocolDecoderScherKhan* instance = context;
-    return subghz_protocol_blocks_get_hash_data(
-        &instance->decoder, (instance->decoder.decode_count_bit / 8) + 1);
 }

@@ -146,6 +146,13 @@ void subghz_custom_btn_configure_map(const char* protocol_name, uint32_t type, u
         } else {
             subghz_custom_btn_map_set_default_kia();
         }
+    } else if(!strcmp(protocol_name, "VW-1")) {
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x02, "Lock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0x01, "Unlock");
+    } else if(!strcmp(protocol_name, "Audi V3")) {
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x01, "Lock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0x02, "Unlock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_DOWN, 0x04, "Trunk");
     } else if(strstr(protocol_name, "VAG")) {
         if(custom_btn_original == 0x10U || custom_btn_original == 0x20U ||
            custom_btn_original == 0x40U) {
@@ -186,11 +193,21 @@ void subghz_custom_btn_configure_map(const char* protocol_name, uint32_t type, u
         subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0x02, "Unlock");
         subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_DOWN, 0x04, "Trunk");
         subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_RIGHT, 0x08, "Remote");
+    } else if(!strcmp(protocol_name, "PSA 2-Button")) {
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x3, "Lock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0xC, "Unlock");
     } else if(!strcmp(protocol_name, "PSA")) {
-        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x04, "Lock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x00, "Lock");
         subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0x01, "Unlock");
         subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_DOWN, 0x02, "Trunk");
-        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_LEFT, 0x08, "Panic");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_LEFT, 0x08, "Unlock3");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_RIGHT, 0x04, "Lock2");
+    } else if(!strcmp(protocol_name, "JLR V1")) {
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x01, "Lock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_OK, 0x02, "Unlock");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_DOWN, 0x04, "Trunk");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_LEFT, 0x08, "Light");
+        subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_RIGHT, 0x10, "Panic");
     } else if(strstr(protocol_name, "Ford")) {
         if(!strcmp(protocol_name, "Ford V1")) {
             subghz_custom_btn_map_set(SUBGHZ_CUSTOM_BTN_UP, 0x01, "Lock");

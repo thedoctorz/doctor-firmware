@@ -858,6 +858,7 @@ static void subghz_scene_receiver_config_populate(SubGhz* subghz) {
 
 void subghz_scene_receiver_config_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_variable_item_list(subghz);
     if(subghz_scene_receiver_config_in_protocols(subghz)) {
         scene_manager_set_scene_state(
             subghz->scene_manager, SubGhzSceneReceiverProtocols, SubGhzCustomEventManagerNoSet);

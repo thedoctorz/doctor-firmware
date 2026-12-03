@@ -13,6 +13,7 @@
 #include <task.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 PLACE_IN_SECTION("MB_MEM2") const char* __furi_check_message = NULL;
 PLACE_IN_SECTION("MB_MEM2") uint32_t __furi_check_registers[13] = {0};
@@ -134,6 +135,49 @@ static void __furi_print_name(bool isr) {
     }
 }
 
+#ifdef FURI_NDEBUG
+static bool __furi_is_readable(const char* p) {
+    const uint32_t a = (uint32_t)p;
+    return (a >= FLASH_BASE && a < FLASH_BASE + FLASH_SIZE) ||
+           (a >= SRAM1_BASE && a < SRAM1_BASE + SRAM1_SIZE);
+}
+
+static void __furi_store_fault_text(bool isr) {
+    char text[FURI_HAL_RTC_FAULT_TEXT_WORDS * sizeof(uint32_t)] = {0};
+    const char* name = isr ? "ISR" : pcTaskGetName(NULL);
+    if(name == NULL) name = "main";
+
+    size_t name_len = 0;
+    while(name_len < 10 && __furi_is_readable(name + name_len) && name[name_len]) {
+        name_len++;
+    }
+
+    const size_t msg_max = sizeof(text) - name_len - 3;
+    size_t len = 0;
+    const char* msg = __furi_check_message;
+    while(len < msg_max && __furi_is_readable(msg + len) && msg[len]) {
+        const char c = msg[len];
+        text[len++] = (c >= ' ' && c <= '~') ? c : ' ';
+    }
+    if(len == 0) {
+        for(const char* f = "Fatal Error"; *f; f++)
+            text[len++] = *f;
+    }
+    text[len++] = '\n';
+    text[len++] = '[';
+    for(size_t i = 0; i < name_len; i++)
+        text[len++] = name[i];
+    text[len++] = ']';
+
+    for(size_t i = 0; i < FURI_HAL_RTC_FAULT_TEXT_WORDS; i++) {
+        uint32_t word;
+        memcpy(&word, &text[i * sizeof(uint32_t)], sizeof(word));
+        furi_hal_rtc_set_register(FuriHalRtcRegisterFaultText + i, word);
+    }
+    furi_hal_rtc_set_fault_data(FURI_HAL_RTC_FAULT_DATA_TEXT);
+}
+#endif
+
 FURI_NORETURN void __furi_crash_implementation(void) {
     __disable_irq();
     GET_MESSAGE_AND_STORE_REGISTERS();
@@ -172,11 +216,7 @@ FURI_NORETURN void __furi_crash_implementation(void) {
         RESTORE_REGISTERS_AND_HALT_MCU(debug);
 #ifdef FURI_NDEBUG
     } else {
-        uint32_t ptr = (uint32_t)__furi_check_message;
-        if(ptr < FLASH_BASE || ptr > (FLASH_BASE + FLASH_SIZE)) {
-            ptr = (uint32_t) "Check serial logs";
-        }
-        furi_hal_rtc_set_fault_data(ptr);
+        __furi_store_fault_text(isr);
         furi_log_puts("\r\nRebooting system.\r\n");
         furi_log_puts("\033[0m\r\n");
         furi_hal_power_reset();

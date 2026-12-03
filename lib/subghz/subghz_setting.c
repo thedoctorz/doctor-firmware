@@ -37,10 +37,12 @@ static const uint32_t subghz_frequency_list[] = {
     314350000,
     314980000,
     315000000,
+    317000000,
     318000000,
     320000000,
     320150000,
     330000000,
+    336100000,
     345000000,
     348000000,
     350000000,
@@ -77,6 +79,7 @@ static const uint32_t subghz_frequency_list[] = {
 
     /* 779 - 928 */
     779000000,
+    868000000,
     868350000,
     868400000,
     868460000,
@@ -191,6 +194,15 @@ static void subghz_setting_load_default_preset(
     //load preset register + pa table
     memcpy(&item->custom_preset_data[0], &preset_data[0], item->custom_preset_data_size);
 }
+
+static const uint8_t subghz_setting_honda1_regs[] = {
+    0x02, 0x0D, 0x0B, 0x06, 0x08, 0x32, 0x07, 0x04,
+    0x14, 0x00, 0x13, 0x02, 0x12, 0x04, 0x11, 0x36,
+    0x10, 0x69, 0x15, 0x32, 0x18, 0x18, 0x19, 0x16,
+    0x1D, 0x91, 0x1C, 0x00, 0x1B, 0x07, 0x20, 0xFB,
+    0x22, 0x10, 0x21, 0x56, 0x00, 0x00,
+    0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
 
 typedef struct {
     const char* si_name;
@@ -346,6 +358,8 @@ static void subghz_setting_load_default_region(
 
     subghz_setting_load_default_preset(
         instance, "FM15k", subghz_device_cc1101_preset_fm15k_async_regs);
+
+    subghz_setting_load_default_preset(instance, "Honda1", subghz_setting_honda1_regs);
 
     instance->builtin_preset_count =
         SubGhzSettingCustomPresetItemArray_size(instance->preset->data);

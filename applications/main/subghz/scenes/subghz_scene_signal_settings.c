@@ -22,7 +22,7 @@ static uint8_t* btn_byte_ptr = NULL;
 
 static uint8_t submenu_called = 0;
 
-#define COUNTER_MODE_COUNT 8
+#define COUNTER_MODE_COUNT 11
 static const char* const counter_mode_text[COUNTER_MODE_COUNT] = {
     "System",
     "Mode 1",
@@ -32,6 +32,9 @@ static const char* const counter_mode_text[COUNTER_MODE_COUNT] = {
     "Mode 5",
     "Mode 6",
     "Mode 7",
+    "Mode 8",
+    "Mode 9",
+    "Mode 10",
 };
 
 static const int32_t counter_mode_value[COUNTER_MODE_COUNT] = {
@@ -43,6 +46,9 @@ static const int32_t counter_mode_value[COUNTER_MODE_COUNT] = {
     5,
     6,
     7,
+    8,
+    9,
+    10,
 };
 
 typedef struct {
@@ -55,7 +61,7 @@ static Protocols protocols[] = {
     {"Nice FloR-S", 3},
     {"CAME Atomo", 4},
     {"Alutech AT-4N", 3},
-    {"KeeLoq", 8},
+    {"KeeLoq", 11},
     {"Phoenix_V2", 3},
 };
 
@@ -318,8 +324,12 @@ bool subghz_scene_signal_settings_on_event(void* context, SceneManagerEvent even
                 // save counter mult to rewrite subghz singnal without changing counter
                 int32_t tmp_counter = furi_hal_subghz_get_rolling_counter_mult();
                 furi_hal_subghz_set_rolling_counter_mult(0);
-                subghz_tx_start(subghz, subghz_txrx_get_fff_data(subghz->txrx));
+                const bool sent = subghz_tx_start(subghz, subghz_txrx_get_fff_data(subghz->txrx));
                 subghz_txrx_stop(subghz->txrx);
+                SubGhzProtocolDecoderBase* decoder = subghz_txrx_get_decoder(subghz->txrx);
+                if(sent && decoder && decoder->protocol->type != SubGhzProtocolTypeDynamic) {
+                    subghz_save_to_file(subghz);
+                }
                 // restore counter mult
                 furi_hal_subghz_set_rolling_counter_mult(tmp_counter);
                 break;

@@ -1,6 +1,8 @@
+#include "../encoder_plugin.h"
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/subghz/registry.h>
 #include "honda_v1.h"
+#include "common.h"
 #include <string.h>
 
 #pragma GCC diagnostic push
@@ -227,6 +229,8 @@ struct SubGhzProtocolEncoderHondaV1 {
 
     uint8_t k2;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderHondaV1);
 
 static bool honda_v1_button_valid(uint8_t b) {
     if(b > HONDA_V1_BUTTON_MAX) return false;
@@ -531,15 +535,13 @@ static bool honda_v1_build_upload(SubGhzProtocolEncoderHondaV1* instance) {
     return true;
 }
 
-void subghz_protocol_encoder_honda_v1_free(void* context);
 void subghz_protocol_encoder_honda_v1_stop(void* context);
 LevelDuration subghz_protocol_encoder_honda_v1_yield(void* context);
 
-void subghz_protocol_decoder_honda_v1_free(void* context);
 
 const SubGhzProtocolDecoder subghz_protocol_honda_v1_decoder = {
     .alloc = subghz_protocol_decoder_honda_v1_alloc,
-    .free = subghz_protocol_decoder_honda_v1_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_honda_v1_feed,
     .reset = subghz_protocol_decoder_honda_v1_reset,
     .get_hash_data = subghz_protocol_decoder_honda_v1_get_hash_data,
@@ -550,7 +552,7 @@ const SubGhzProtocolDecoder subghz_protocol_honda_v1_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_honda_v1_encoder = {
     .alloc = subghz_protocol_encoder_honda_v1_alloc,
-    .free = subghz_protocol_encoder_honda_v1_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_honda_v1_deserialize,
     .stop = subghz_protocol_encoder_honda_v1_stop,
     .yield = subghz_protocol_encoder_honda_v1_yield,
@@ -586,13 +588,6 @@ void* subghz_protocol_encoder_honda_v1_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-void subghz_protocol_encoder_honda_v1_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderHondaV1* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_honda_v1_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderHondaV1* instance = context;
@@ -615,8 +610,7 @@ LevelDuration subghz_protocol_encoder_honda_v1_yield(void* context) {
     }
     return ret;
 }
-SubGhzProtocolStatus
-    subghz_protocol_encoder_honda_v1_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(honda_v1)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
 
     SubGhzProtocolEncoderHondaV1* instance = context;
@@ -703,11 +697,6 @@ void* subghz_protocol_decoder_honda_v1_alloc(SubGhzEnvironment* environment) {
     instance->generic.protocol_name = instance->base.protocol->name;
 
     return instance;
-}
-
-void subghz_protocol_decoder_honda_v1_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_honda_v1_reset(void* context) {

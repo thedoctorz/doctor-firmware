@@ -12,7 +12,6 @@ extern const SubGhzProtocolEncoder subghz_protocol_ford_v2_encoder;
 extern const SubGhzProtocol subghz_protocol_ford_v2;
 
 void* subghz_protocol_decoder_ford_v2_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_ford_v2_free(void* context);
 void subghz_protocol_decoder_ford_v2_reset(void* context);
 void subghz_protocol_decoder_ford_v2_feed(void* context, bool level, uint32_t duration);
 uint8_t subghz_protocol_decoder_ford_v2_get_hash_data(void* context);
@@ -25,8 +24,6 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_ford_v2_get_string(void* context, FuriString* output);
 
 void* subghz_protocol_encoder_ford_v2_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_encoder_ford_v2_free(void* context);
 SubGhzProtocolStatus
     subghz_protocol_encoder_ford_v2_deserialize(void* context, FlipperFormat* flipper_format);
-void subghz_protocol_encoder_ford_v2_stop(void* context);
 LevelDuration subghz_protocol_encoder_ford_v2_yield(void* context);

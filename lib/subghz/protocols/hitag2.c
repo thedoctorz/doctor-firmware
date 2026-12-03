@@ -1,3 +1,4 @@
+#include "../encoder_plugin.h"
 #include "hitag2_i.h"
 #include "hitag2_key_db.h"
 #include <lib/subghz/blocks/custom_btn_i.h>
@@ -454,8 +455,8 @@ static SubGhzProtocolStatus fiat_v1_encoder_transmit_captured(
     }
     if(!instance->encoder.upload || instance->encoder.size_upload < FIAT_V1_UPLOAD_CAPACITY) {
         free(instance->encoder.upload);
-        instance->encoder.upload = malloc(FIAT_V1_UPLOAD_CAPACITY * sizeof(LevelDuration));
-        furi_check(instance->encoder.upload);
+        instance->encoder.upload = subghz_encoder_alloc_upload(FIAT_V1_UPLOAD_CAPACITY);
+        if(!instance->encoder.upload) return SubGhzProtocolStatusErrorEncoderNoMemory;
     }
     instance->encoder.size_upload = FIAT_V1_UPLOAD_CAPACITY;
     if(!fiat_v1_encoder_build_upload(instance)) {
@@ -465,8 +466,9 @@ static SubGhzProtocolStatus fiat_v1_encoder_transmit_captured(
     return SubGhzProtocolStatusOk;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_fiat_v1_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v1, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
+    void* context,
+    FlipperFormat* flipper_format) {
     furi_check(context);
     furi_check(flipper_format);
     SubGhzProtocolEncoderFiatV1* instance = context;
@@ -537,7 +539,13 @@ SubGhzProtocolStatus
         }
     }
 
-    if(!(subghz_block_generic_global.hitag2_replay_only && have_raw) &&
+    uint32_t replay_flag = 0U;
+    flipper_format_rewind(flipper_format);
+    (void)flipper_format_read_uint32(flipper_format, "Replay", &replay_flag, 1U);
+    const bool replay_captured =
+        have_raw && (subghz_block_generic_global.hitag2_replay_only || replay_flag != 0U);
+
+    if(!replay_captured &&
        (serial == 0U || serial == UINT32_MAX || !fiat_v1_button_valid((uint8_t)button))) {
         return SubGhzProtocolStatusErrorParserOthers;
     }
@@ -550,7 +558,7 @@ SubGhzProtocolStatus
     instance->te_variant = (type == FIAT_V1_TE_VARIANT_A) ? FIAT_V1_TE_VARIANT_A :
                                                             FIAT_V1_TE_VARIANT_B;
 
-    if(subghz_block_generic_global.hitag2_replay_only) {
+    if(replay_captured) {
         return fiat_v1_encoder_transmit_captured(
             instance,
             flipper_format,
@@ -634,8 +642,8 @@ SubGhzProtocolStatus
 
     if(!instance->encoder.upload || instance->encoder.size_upload < FIAT_V1_UPLOAD_CAPACITY) {
         free(instance->encoder.upload);
-        instance->encoder.upload = malloc(FIAT_V1_UPLOAD_CAPACITY * sizeof(LevelDuration));
-        furi_check(instance->encoder.upload);
+        instance->encoder.upload = subghz_encoder_alloc_upload(FIAT_V1_UPLOAD_CAPACITY);
+        if(!instance->encoder.upload) return SubGhzProtocolStatusErrorEncoderNoMemory;
     }
     instance->encoder.size_upload = FIAT_V1_UPLOAD_CAPACITY;
     if(!fiat_v1_encoder_build_upload(instance)) {
@@ -861,21 +869,22 @@ void subghz_protocol_decoder_fiat_v1_get_string(void* context, FuriString* outpu
 
     furi_string_cat_printf(
         output,
-        "%s %dbit %s\r\n"
+        "%s %dbit\r\n"
         "%08lX %03lX%01X %08lX\r\n"
-        "Sync:%02X UID:%08lX Auth:%08lX\r\n"
+        "UID:%08lX Sync:%02X\r\n"
+        "Auth:%08lX %s\r\n"
         "Btn:%02X [%s] Ctrl:%03lX\r\n"
         "TE:%u Tail:%u XOR:%02X\r\n",
         instance->generic.protocol_name,
         FIAT_V1_LOGICAL_BITS,
-        instance->hitag2_key_valid ? "KEY:OK" : "KEY:??",
         (unsigned long)instance->generic.serial,
         (unsigned long)instance->generic.cnt,
         instance->generic.btn,
         (unsigned long)instance->hop,
-        instance->family,
         (unsigned long)instance->uid,
+        instance->family,
         (unsigned long)instance->hop,
+        instance->hitag2_key_valid ? "KEY:OK" : "KEY:??",
         instance->generic.btn,
         fiat_v1_button_name(instance->generic.btn),
         (unsigned long)instance->generic.cnt,
@@ -1291,8 +1300,7 @@ LevelDuration subghz_protocol_encoder_fiat_v2_yield(void* context) {
     return ret;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_fiat_v2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(fiat_v2)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     furi_check(flipper_format);
     SubGhzProtocolEncoderFiatV2* instance = context;
@@ -1329,8 +1337,8 @@ SubGhzProtocolStatus
 
     if(!instance->encoder.upload || instance->encoder.size_upload < FIAT_V2_UPLOAD_CAPACITY) {
         free(instance->encoder.upload);
-        instance->encoder.upload = malloc(FIAT_V2_UPLOAD_CAPACITY * sizeof(LevelDuration));
-        furi_check(instance->encoder.upload);
+        instance->encoder.upload = subghz_encoder_alloc_upload(FIAT_V2_UPLOAD_CAPACITY);
+        if(!instance->encoder.upload) return SubGhzProtocolStatusErrorEncoderNoMemory;
     }
     instance->encoder.size_upload = FIAT_V2_UPLOAD_CAPACITY;
     if(!fiat_v2_encoder_build_upload(instance)) {
@@ -1822,8 +1830,9 @@ static bool subghz_protocol_encoder_hitag2_get_upload(SubGhzProtocolEncoderHitag
     return true;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_hitag2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(hitag2, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
+    void* context,
+    FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderHitag2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -1844,7 +1853,13 @@ SubGhzProtocolStatus
         }
         instance->generic.data_2 = hitag2_bytes_to_u64_be(key2, sizeof(key2));
 
-        if(!subghz_block_generic_global.hitag2_replay_only) {
+        uint32_t replay_flag = 0U;
+        flipper_format_rewind(flipper_format);
+        (void)flipper_format_read_uint32(flipper_format, "Replay", &replay_flag, 1U);
+        const bool replay_captured =
+            subghz_block_generic_global.hitag2_replay_only || replay_flag != 0U;
+
+        if(!replay_captured) {
             (void)renault_v1_apply_stored_secret(flipper_format);
         }
         hitag2_read_recovered_and_seed(
@@ -1873,7 +1888,7 @@ SubGhzProtocolStatus
         instance->hell_key_valid = false;
         memset(instance->hitag2_key, 0, 6U);
         instance->hitag2_epoch = 0;
-        if(!subghz_block_generic_global.hitag2_replay_only &&
+        if(!replay_captured &&
            hitag2_read_hell_key(flipper_format, instance->hitag2_key, &instance->hitag2_epoch)) {
             (void)hitag2_encoder_hell_next_frame(instance);
         }
@@ -2064,7 +2079,7 @@ static bool hitag2_accept_frame(SubGhzProtocolDecoderHitag2* instance, uint64_t 
         "Decode Sn:%08lX Btn:%X Cnt:%03X Hop:%08lX",
         (unsigned long)instance->generic.serial,
         instance->generic.btn,
-        instance->generic.cnt & 0x3FFU,
+        (unsigned int)(instance->generic.cnt & 0x3FFU),
         (unsigned long)instance->hop);
     hitag2_decoder_notify(instance);
     return true;

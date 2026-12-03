@@ -129,9 +129,20 @@ class AppBuilder:
 
     def _build_private_lib(self, lib_def):
         lib_src_root_path = self.app_work_dir.Dir("lib").Dir(lib_def.name)
+        # fap_include_paths are relative to where the sources actually live.
+        lib_inc_root_path = lib_src_root_path
+        if lib_def.source_root:
+            # Library sources live outside the app directory. Mirror them into the
+            # app's work dir so object files land in the build tree.
+            lib_inc_root_path = self.app_env.Dir(lib_def.source_root)
+            self.app_env.VariantDir(
+                lib_src_root_path,
+                lib_inc_root_path,
+                duplicate=False,
+            )
         self.app_env.AppendUnique(
             CPPPATH=list(
-                self.app_env.Dir(lib_src_root_path)
+                self.app_env.Dir(lib_inc_root_path)
                 .Dir(incpath)
                 .srcnode()
                 .rfile()
@@ -140,12 +151,7 @@ class AppBuilder:
             ),
         )
 
-        lib_sources = list(
-            itertools.chain.from_iterable(
-                self.app_env.GlobRecursive(source_type, lib_src_root_path)
-                for source_type in lib_def.sources
-            )
-        )
+        lib_sources = self.app_env.GatherSources(lib_def.sources, lib_src_root_path)
 
         if len(lib_sources) == 0:
             raise UserError(f"No sources gathered for private library {lib_def}")
@@ -179,7 +185,12 @@ class AppBuilder:
         if self.app.fap_exclude_libs:
             excluded = set(self.app.fap_exclude_libs)
             self.app_env.Replace(
-                LIBS=[lib for lib in self.app_env["LIBS"] if lib not in excluded]
+                # LIBS also holds SCons nodes for private libraries (unhashable).
+                LIBS=[
+                    lib
+                    for lib in self.app_env["LIBS"]
+                    if not (isinstance(lib, str) and lib in excluded)
+                ]
             )
 
         app_sources = self.app_env.GatherSources(
@@ -202,6 +213,10 @@ class AppBuilder:
             app_sources,
             APP_ENTRY=self.app.entry_point,
         )[0]
+        self.app_env.Depends(
+            app_artifacts.debug,
+            self.app_env.subst("${LINKER_SCRIPT_PATH}"),
+        )
 
         app_artifacts.compact = self.app_env.EmbedAppMetadata(
             self.ext_apps_work_dir.File(f"{self.app.appid}.fap"),

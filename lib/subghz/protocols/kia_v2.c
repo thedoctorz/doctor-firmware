@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "kia_v2.h"
+#include "common.h"
 #include "aes_common.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
@@ -215,29 +217,19 @@ struct SubGhzProtocolEncoderKiaV2 {
     SubGhzBlockGeneric generic;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKiaV2);
+
 typedef enum {
     KiaV2DecoderStepReset = 0,
     KiaV2DecoderStepCheckPreamble,
     KiaV2DecoderStepCollectRawBits,
 } KiaV2DecoderStep;
 
-void subghz_protocol_decoder_kia_v2_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
 uint8_t subghz_protocol_decoder_kia_v2_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderKiaV2* instance = context;
     return subghz_protocol_blocks_get_hash_data(
         &instance->decoder, (instance->decoder.decode_count_bit / 8U) + 1U);
-}
-
-void subghz_protocol_encoder_kia_v2_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKiaV2* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
 }
 
 void subghz_protocol_encoder_kia_v2_stop(void* context) {
@@ -264,7 +256,7 @@ LevelDuration subghz_protocol_encoder_kia_v2_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v2_decoder = {
     .alloc = subghz_protocol_decoder_kia_v2_alloc,
-    .free = subghz_protocol_decoder_kia_v2_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_kia_v2_feed,
     .reset = subghz_protocol_decoder_kia_v2_reset,
     .get_hash_data = subghz_protocol_decoder_kia_v2_get_hash_data,
@@ -292,7 +284,7 @@ static uint8_t kia_default_get_btn_code(void) {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v2_encoder = {
     .alloc = subghz_protocol_encoder_kia_v2_alloc,
-    .free = subghz_protocol_encoder_kia_v2_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_kia_v2_deserialize,
     .stop = subghz_protocol_encoder_kia_v2_stop,
     .yield = subghz_protocol_encoder_kia_v2_yield,
@@ -442,8 +434,7 @@ void* subghz_protocol_encoder_kia_v2_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_kia_v2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(kia_v2)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderKiaV2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -526,8 +517,8 @@ SubGhzProtocolStatus
 
         free(instance->encoder.upload);
         instance->encoder.size_upload = KIA_V2_UPLOAD_CAPACITY;
-        instance->encoder.upload = malloc(instance->encoder.size_upload * sizeof(LevelDuration));
-        if(!instance->encoder.upload) break;
+        instance->encoder.upload = subghz_encoder_alloc_upload(instance->encoder.size_upload);
+        if(!instance->encoder.upload) return SubGhzProtocolStatusErrorEncoderNoMemory;
         instance->encoder.is_running = false;
         instance->encoder.front = 0;
         subghz_protocol_encoder_kia_v2_get_upload(instance);

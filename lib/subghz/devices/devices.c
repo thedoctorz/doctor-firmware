@@ -1,6 +1,12 @@
 #include "devices.h"
 
+#include "cc1101_int/cc1101_int_interconnect.h"
 #include "registry.h"
+
+#ifdef SUBGHZ_CC1101_EXT_BUILTIN
+#include <applications/drivers/subghz/cc1101_ext/cc1101_ext.h>
+extern const SubGhzDevice subghz_device_cc1101_ext;
+#endif
 
 void subghz_devices_init(void) {
     furi_check(!subghz_device_registry_is_valid());
@@ -181,6 +187,19 @@ void subghz_devices_start_async_rx(const SubGhzDevice* device, void* callback, v
     furi_check(device);
     if(device->interconnect->start_async_rx) {
         device->interconnect->start_async_rx(callback, context);
+    }
+}
+
+void subghz_devices_start_async_rx_raw(const SubGhzDevice* device, void* callback, void* context) {
+    if(device == &subghz_device_cc1101_int) {
+        furi_hal_subghz_start_async_rx_raw((FuriHalSubGhzCaptureCallback)callback, context);
+#ifdef SUBGHZ_CC1101_EXT_BUILTIN
+    } else if(device == &subghz_device_cc1101_ext) {
+        subghz_device_cc1101_ext_start_async_rx_raw(
+            (SubGhzDeviceCC1101ExtCaptureCallback)callback, context);
+#endif
+    } else {
+        subghz_devices_start_async_rx(device, callback, context);
     }
 }
 

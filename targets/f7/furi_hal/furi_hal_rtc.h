@@ -51,9 +51,14 @@ typedef enum {
     /* Index of FS directory entry corresponding to FW update to be applied */
     FuriHalRtcRegisterUpdateFolderFSIndex,
     FuriHalRtcRegisterPinValue, /**< Encoded value of the currently set PIN */
+    FuriHalRtcRegisterFaultText,
 
-    FuriHalRtcRegisterMAX, /**< Service value, do not use */
+    FuriHalRtcRegisterMAX = FuriHalRtcRegisterFaultText + 12,
 } FuriHalRtcRegister;
+
+#define FURI_HAL_RTC_FAULT_TEXT_WORDS (FuriHalRtcRegisterMAX - FuriHalRtcRegisterFaultText)
+
+#define FURI_HAL_RTC_FAULT_DATA_TEXT (1UL)
 
 typedef enum {
     FuriHalRtcLocaleUnitsMetric = 0x0, /**< Metric measurement units */

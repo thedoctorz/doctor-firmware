@@ -5,6 +5,10 @@ App(
     provides=[
         "subghz",
         "archive",
+        "lfrfid",
+        "nfc",
+        "mfkey",
+        "nfc_magic",
         "bad_usb",
         "gpio",
         "u2f",
@@ -13,6 +17,7 @@ App(
         "usb_msc",
         "subghz_analyzer",
         "nfc_sniffer",
+        "hitag",
         "fw_updater",
         "extra_resources",
     ],

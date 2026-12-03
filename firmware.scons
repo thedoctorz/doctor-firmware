@@ -233,6 +233,21 @@ sources.extend(
     )
 )
 
+_lto_env = fwenv.Clone()
+_lto_env.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
+_LTO_SKIP = ("subghz", "applications/drivers")
+
+
+def _lto_object(node):
+    path = str(node)
+    if node is apps_c or any(skip in path for skip in _LTO_SKIP):
+        return [node]
+    return _lto_env.Object(node)
+
+
+if fwenv["FIRMWARE_BUILD_CFG"] != "updater":
+    sources = [obj for node in sources for obj in _lto_object(node)]
+
 # Debug
 # print(fwenv.Dump())
 

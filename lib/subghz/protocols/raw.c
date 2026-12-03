@@ -1,4 +1,4 @@
-#include "raw.h"
+#include "raw_i.h"
 #include <lib/flipper_format/flipper_format.h>
 #include "../subghz_file_encoder_worker_i.h"
 
@@ -8,6 +8,7 @@
 #include <flipper_format/flipper_format_i.h>
 #include <lib/toolbox/stream/stream.h>
 #include <lib/toolbox/path.h>
+#include <inttypes.h>
 #include <storage/storage.h>
 
 #define TAG "SubGhzProtocolRaw"
@@ -33,6 +34,9 @@ struct SubGhzProtocolDecoderRAW {
     size_t sample_write;
     bool last_level;
     bool pause;
+    volatile bool write_failed;
+    bool capture_gap;
+    FuriString* line;
 };
 
 struct SubGhzProtocolEncoderRAW {
@@ -149,7 +153,7 @@ bool subghz_protocol_raw_save_upload_to_file(
     furi_check(preset);
     furi_check(file_path);
 
-    if(upload_size == 0) {
+    if(upload_size == 0 || level_duration_is_wait(upload[0])) {
         return false;
     }
 
@@ -258,13 +262,22 @@ bool subghz_protocol_raw_save_to_file_init(
         }
 
         instance->upload_raw = malloc(SUBGHZ_DOWNLOAD_MAX_SIZE * sizeof(int32_t));
+        if(!instance->line) instance->line = furi_string_alloc();
+        furi_string_reserve(instance->line, SUBGHZ_DOWNLOAD_MAX_SIZE * 7 + 16);
         instance->file_is_open = RAWFileIsOpenWrite;
+        instance->ind_write = 0;
         instance->sample_write = 0;
         instance->last_level = false;
         instance->pause = false;
+        instance->write_failed = false;
+        instance->capture_gap = false;
         init = true;
     } while(0);
 
+    if(!init) {
+        flipper_format_free(instance->flipper_file);
+        furi_record_close(RECORD_STORAGE);
+    }
     furi_string_free(temp_str);
 
     return init;
@@ -275,8 +288,17 @@ static bool subghz_protocol_raw_save_to_file_write(SubGhzProtocolDecoderRAW* ins
 
     bool is_write = false;
     if(instance->file_is_open == RAWFileIsOpenWrite) {
-        if(!flipper_format_write_int32(
-               instance->flipper_file, "RAW_Data", instance->upload_raw, instance->ind_write)) {
+        FuriString* line = instance->line;
+        furi_string_set_str(line, "RAW_Data: ");
+        for(uint16_t i = 0; i < instance->ind_write; i++) {
+            furi_string_cat_printf(
+                line, (i + 1u < instance->ind_write) ? "%" PRIi32 " " : "%" PRIi32,
+                instance->upload_raw[i]);
+        }
+        furi_string_push_back(line, '\n');
+        Stream* stream = flipper_format_get_raw_stream(instance->flipper_file);
+        if(stream_write_string(stream, line) != furi_string_size(line)) {
+            instance->write_failed = true;
             FURI_LOG_E(TAG, "Unable to add RAW_Data");
         } else {
             instance->sample_write += instance->ind_write;
@@ -287,20 +309,41 @@ static bool subghz_protocol_raw_save_to_file_write(SubGhzProtocolDecoderRAW* ins
     return is_write;
 }
 
-void subghz_protocol_raw_save_to_file_stop(SubGhzProtocolDecoderRAW* instance) {
+bool subghz_protocol_raw_recording_finish(SubGhzProtocolDecoderRAW* instance) {
     furi_check(instance);
+    if(instance->file_is_open == RAWFileIsOpenClose) return true;
 
-    if(instance->file_is_open == RAWFileIsOpenWrite && instance->ind_write)
+    if(instance->file_is_open == RAWFileIsOpenWrite && !instance->write_failed &&
+       instance->ind_write)
         subghz_protocol_raw_save_to_file_write(instance);
-    if(instance->file_is_open != RAWFileIsOpenClose) {
-        free(instance->upload_raw);
-        instance->upload_raw = NULL;
-        flipper_format_file_close(instance->flipper_file);
-        flipper_format_free(instance->flipper_file);
-        furi_record_close(RECORD_STORAGE);
+    free(instance->upload_raw);
+    instance->upload_raw = NULL;
+    if(instance->line) {
+        furi_string_free(instance->line);
+        instance->line = NULL;
     }
-
+    if(!flipper_format_file_close(instance->flipper_file)) instance->write_failed = true;
+    flipper_format_free(instance->flipper_file);
+    furi_record_close(RECORD_STORAGE);
     instance->file_is_open = RAWFileIsOpenClose;
+    instance->ind_write = 0;
+    return !instance->write_failed;
+}
+
+void subghz_protocol_raw_save_to_file_stop(SubGhzProtocolDecoderRAW* instance) {
+    subghz_protocol_raw_recording_finish(instance);
+}
+
+bool subghz_protocol_raw_recording_failed(const SubGhzProtocolDecoderRAW* instance) {
+    return instance->write_failed;
+}
+
+bool subghz_protocol_raw_recording_has_gap(const SubGhzProtocolDecoderRAW* instance) {
+    return instance->file_is_open == RAWFileIsOpenWrite && instance->capture_gap;
+}
+
+void subghz_protocol_raw_recording_mark_gap(SubGhzProtocolDecoderRAW* instance) {
+    if(instance->file_is_open == RAWFileIsOpenWrite) instance->capture_gap = true;
 }
 
 void subghz_protocol_raw_save_to_file_pause(SubGhzProtocolDecoderRAW* instance, bool pause) {
@@ -313,7 +356,7 @@ void subghz_protocol_raw_save_to_file_pause(SubGhzProtocolDecoderRAW* instance, 
 
 size_t subghz_protocol_raw_get_sample_write(SubGhzProtocolDecoderRAW* instance) {
     furi_check(instance);
-    return instance->sample_write + instance->ind_write;
+    return instance->sample_write + (instance->write_failed ? 0 : instance->ind_write);
 }
 
 void* subghz_protocol_decoder_raw_alloc(SubGhzEnvironment* environment) {
@@ -325,6 +368,7 @@ void* subghz_protocol_decoder_raw_alloc(SubGhzEnvironment* environment) {
     instance->last_level = false;
     instance->file_is_open = RAWFileIsOpenClose;
     instance->file_name = furi_string_alloc();
+    instance->line = NULL;
 
     return instance;
 }
@@ -333,12 +377,15 @@ void subghz_protocol_decoder_raw_free(void* context) {
     furi_check(context);
     SubGhzProtocolDecoderRAW* instance = context;
     furi_string_free(instance->file_name);
+    subghz_protocol_raw_save_to_file_stop(instance);
     free(instance);
 }
 
 void subghz_protocol_decoder_raw_reset(void* context) {
     furi_check(context);
     SubGhzProtocolDecoderRAW* instance = context;
+    if(instance->file_is_open == RAWFileIsOpenWrite) return;
+
     instance->ind_write = 0;
     instance->last_level = false;
 }
@@ -347,7 +394,7 @@ void subghz_protocol_decoder_raw_feed(void* context, bool level, uint32_t durati
     furi_check(context);
     SubGhzProtocolDecoderRAW* instance = context;
     // Add check if we got duration higher than 1 second, we skipping it, temp fix
-    if((!instance->pause && (instance->upload_raw != NULL)) && (duration < ((uint32_t)1000000))) {
+    if(!instance->write_failed && !instance->pause && instance->upload_raw && duration < 1000000U) {
         if(duration > subghz_protocol_raw_const.te_short) {
             if(instance->last_level != level) {
                 instance->last_level = (level ? true : false);

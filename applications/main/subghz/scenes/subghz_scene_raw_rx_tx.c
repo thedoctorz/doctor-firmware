@@ -165,6 +165,7 @@ void subghz_scene_raw_rx_tx_on_enter(void* context) {
     subghz_txrx_set_rx_callback(subghz->txrx, NULL, NULL);
     subghz->state_notifications = SubGhzNotificationStateIDLE;
     subghz_view_receiver_exit(subghz->subghz_receiver);
+    subghz->rx_list_owner = 0;
     subghz_view_receiver_set_mode(subghz->subghz_receiver, SubGhzViewReceiverModeLive);
     subghz_view_receiver_set_lock(subghz->subghz_receiver, false);
     subghz_view_receiver_set_frequency_callback(subghz->subghz_receiver, NULL);
@@ -274,6 +275,7 @@ void subghz_scene_raw_rx_tx_on_exit(void* context) {
         state->saved_preset.data_size);
     subghz_view_receiver_set_raw_rx_tx(subghz->subghz_receiver, false, false, NULL);
     subghz_view_receiver_exit(subghz->subghz_receiver);
+    subghz->rx_list_owner = 0;
     for(size_t i = 0; i < state->count; i++)
         subghz_raw_rx_tx_file_clear(&state->files[i]);
     free(state->files);

@@ -1,7 +1,7 @@
 #include "../subghz_i.h"
 #include "../views/subghz_read_raw.h"
 #include <dolphin/dolphin.h>
-#include <lib/subghz/protocols/raw.h>
+#include <lib/subghz/protocols/raw_i.h>
 #include <applications/drivers/subghz/si4463_ext/si4463_ext_interconnect.h>
 #include <toolbox/path.h>
 #include <string.h>
@@ -69,6 +69,7 @@ void subghz_scene_read_raw_callback_end_tx(void* context) {
 
 void subghz_scene_read_raw_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_read_raw(subghz);
     subghz->raw_auto_locked = false;
     FuriString* file_name = furi_string_alloc();
 
@@ -130,20 +131,35 @@ void subghz_scene_read_raw_on_enter(void* context) {
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdReadRAW);
 }
 
+static bool subghz_scene_read_raw_finish(
+    SubGhz* subghz,
+    SubGhzProtocolDecoderRAW* decoder_raw) {
+    if(!subghz_protocol_raw_recording_finish(decoder_raw)) {
+        subghz_rx_key_state_set(subghz, SubGhzRxKeyStateIDLE);
+        furi_string_set(subghz->error_str, "RAW recording incomplete.\nSD write failed.");
+        scene_manager_next_scene(subghz->scene_manager, SubGhzSceneShowError);
+        return false;
+    }
+    return true;
+}
+
 bool subghz_scene_read_raw_on_event(void* context, SceneManagerEvent event) {
     SubGhz* subghz = context;
     bool consumed = false;
     SubGhzProtocolDecoderRAW* decoder_raw =
         (SubGhzProtocolDecoderRAW*)subghz_txrx_get_decoder(subghz->txrx);
+    bool capture_gap;
     if(event.type == SceneManagerEventTypeCustom) {
         switch(event.event) {
         case SubGhzCustomEventViewReadRAWBack:
 
             subghz_txrx_stop(subghz->txrx);
             subghz_txrx_raw_si_gate_set(subghz->txrx, false);
-            //Stop save file
-            subghz_protocol_raw_save_to_file_stop(decoder_raw);
             subghz->state_notifications = SubGhzNotificationStateIDLE;
+            capture_gap = subghz_protocol_raw_recording_has_gap(decoder_raw);
+            if(!subghz_scene_read_raw_finish(subghz, decoder_raw)) return true;
+            if(capture_gap)
+                notification_message(subghz->notifications, &sequence_error);
             //needed save?
             if((subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateAddKey) ||
                (subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateBack)) {
@@ -271,7 +287,9 @@ bool subghz_scene_read_raw_on_event(void* context, SceneManagerEvent event) {
             subghz_txrx_raw_si_gate_set(subghz->txrx, false);
             size_t spl_count = subghz_protocol_raw_get_sample_write(decoder_raw);
 
-            subghz_protocol_raw_save_to_file_stop(decoder_raw);
+            subghz->state_notifications = SubGhzNotificationStateIDLE;
+            capture_gap = subghz_protocol_raw_recording_has_gap(decoder_raw);
+            if(!subghz_scene_read_raw_finish(subghz, decoder_raw)) return true;
 
             FuriString* temp_str = furi_string_alloc();
             furi_string_printf(
@@ -286,7 +304,9 @@ bool subghz_scene_read_raw_on_event(void* context, SceneManagerEvent event) {
                 subghz_txrx_radio_device_get_name(subghz->txrx));
             furi_string_free(temp_str);
 
-            if(spl_count > 0) {
+            if(capture_gap) {
+                notification_message(subghz->notifications, &sequence_error);
+            } else if(spl_count > 0) {
                 notification_message(subghz->notifications, &sequence_set_green_255);
             } else {
                 notification_message(subghz->notifications, &sequence_reset_rgb);
@@ -360,6 +380,12 @@ bool subghz_scene_read_raw_on_event(void* context, SceneManagerEvent event) {
     } else if(event.type == SceneManagerEventTypeTick) {
         switch(subghz->state_notifications) {
         case SubGhzNotificationStateRx:
+            if(subghz_protocol_raw_recording_failed(decoder_raw)) {
+                subghz_txrx_stop(subghz->txrx);
+                subghz_txrx_raw_si_gate_set(subghz->txrx, false);
+                subghz_scene_read_raw_finish(subghz, decoder_raw);
+                return true;
+            }
             notification_message(subghz->notifications, &sequence_blink_cyan_10);
 
             subghz_read_raw_update_sample_write(

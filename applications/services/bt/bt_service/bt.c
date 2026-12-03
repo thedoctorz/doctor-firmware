@@ -361,6 +361,7 @@ static void bt_statusbar_update(Bt* bt) {
     if(active_icon_width > 0) {
         view_port_set_width(bt->statusbar_view_port, active_icon_width);
         view_port_enabled_set(bt->statusbar_view_port, true);
+        view_port_update(bt->statusbar_view_port);
     } else {
         view_port_enabled_set(bt->statusbar_view_port, false);
     }
@@ -548,8 +549,8 @@ int32_t bt_srv(void* p) {
     }
 
     if(furi_hal_bt_start_radio_stack()) {
-        bt_init_keys_settings(bt);
         furi_hal_bt_set_key_storage_change_callback(bt_on_key_storage_change_callback, bt);
+        bt_init_keys_settings(bt);
 
     } else {
         FURI_LOG_E(TAG, "Radio stack start failed");

@@ -1,6 +1,8 @@
+#include "../encoder_plugin.h"
 #include <lib/subghz/registry.h>
 #include <lib/subghz/blocks/generic.h>
 #include "fiat_v0.h"
+#include "common.h"
 #include <lib/toolbox/manchester_decoder.h>
 #include <inttypes.h>
 
@@ -153,6 +155,8 @@ struct SubGhzProtocolDecoderFiatV0 {
     uint8_t endbyte;
 };
 
+SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(struct SubGhzProtocolDecoderFiatV0);
+
 typedef enum {
     FiatV0DecoderStepReset = 0,
     FiatV0DecoderStepPreamble = 1,
@@ -195,16 +199,17 @@ struct SubGhzProtocolEncoderFiatV0 {
     uint8_t endbyte;
 };
 
-void subghz_protocol_encoder_fiat_v0_free(void* context);
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderFiatV0);
+
 void subghz_protocol_encoder_fiat_v0_stop(void* context);
 LevelDuration subghz_protocol_encoder_fiat_v0_yield(void* context);
 
 const SubGhzProtocolDecoder subghz_protocol_fiat_v0_decoder = {
     .alloc = subghz_protocol_decoder_fiat_v0_alloc,
-    .free = subghz_protocol_decoder_fiat_v0_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_fiat_v0_feed,
     .reset = subghz_protocol_decoder_fiat_v0_reset,
-    .get_hash_data = subghz_protocol_decoder_fiat_v0_get_hash_data,
+    .get_hash_data = subghz_protocol_decoder_common_get_hash_data,
     .serialize = subghz_protocol_decoder_fiat_v0_serialize,
     .deserialize = subghz_protocol_decoder_fiat_v0_deserialize,
     .get_string = subghz_protocol_decoder_fiat_v0_get_string,
@@ -212,7 +217,7 @@ const SubGhzProtocolDecoder subghz_protocol_fiat_v0_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_fiat_v0_encoder = {
     .alloc = subghz_protocol_encoder_fiat_v0_alloc,
-    .free = subghz_protocol_encoder_fiat_v0_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_fiat_v0_deserialize,
     .stop = subghz_protocol_encoder_fiat_v0_stop,
     .yield = subghz_protocol_encoder_fiat_v0_yield,
@@ -398,13 +403,6 @@ static void subghz_protocol_encoder_fiat_v0_get_upload(SubGhzProtocolEncoderFiat
     FURI_LOG_I(TAG, "Upload built: %zu elements", instance->encoder.size_upload);
 }
 
-void subghz_protocol_encoder_fiat_v0_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderFiatV0* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_fiat_v0_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderFiatV0* instance = context;
@@ -427,8 +425,9 @@ LevelDuration subghz_protocol_encoder_fiat_v0_yield(void* context) {
     }
     return ret;
 }
-SubGhzProtocolStatus
-    subghz_protocol_encoder_fiat_v0_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v0, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
+    void* context,
+    FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderFiatV0* instance = context;
 
@@ -479,8 +478,8 @@ SubGhzProtocolStatus
 
     if(!instance->encoder.upload || instance->encoder.size_upload < FIAT_V0_UPLOAD_CAPACITY) {
         free(instance->encoder.upload);
-        instance->encoder.upload = malloc(FIAT_V0_UPLOAD_CAPACITY * sizeof(LevelDuration));
-        furi_check(instance->encoder.upload);
+        instance->encoder.upload = subghz_encoder_alloc_upload(FIAT_V0_UPLOAD_CAPACITY);
+        if(!instance->encoder.upload) return SubGhzProtocolStatusErrorEncoderNoMemory;
     }
     instance->encoder.size_upload = FIAT_V0_UPLOAD_CAPACITY;
     subghz_protocol_encoder_fiat_v0_get_upload(instance);
@@ -514,11 +513,6 @@ void* subghz_protocol_decoder_fiat_v0_alloc(SubGhzEnvironment* environment) {
     instance->base.protocol = &subghz_protocol_fiat_v0;
     instance->generic.protocol_name = instance->base.protocol->name;
     return instance;
-}
-
-void subghz_protocol_decoder_fiat_v0_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 void subghz_protocol_decoder_fiat_v0_reset(void* context) {
@@ -703,13 +697,6 @@ void subghz_protocol_decoder_fiat_v0_feed(void* context, bool level, uint32_t du
     }
 }
 
-uint8_t subghz_protocol_decoder_fiat_v0_get_hash_data(void* context) {
-    furi_check(context);
-    SubGhzProtocolDecoderFiatV0* instance = context;
-    return subghz_protocol_blocks_get_hash_data(
-        &instance->decoder, (instance->decoder.decode_count_bit / 8) + 1);
-}
-
 SubGhzProtocolStatus subghz_protocol_decoder_fiat_v0_serialize(
     void* context,
     FlipperFormat* flipper_format,
@@ -814,18 +801,19 @@ void subghz_protocol_decoder_fiat_v0_get_string(void* context, FuriString* outpu
 
     furi_string_cat_printf(
         output,
+        // Keep every line under ~24 chars so none wraps into the Send button on the 128px screen.
         "%s %dbit\r\n"
         "Key:%08lX%08lX\r\n"
-        "Hop:%08lX\r\n"
-        "Sn:%08lX Btn:%02X [%s]\r\n"
-        "CRC:%02X EndByte:%02X\r\n",
+        "Sn:%08lX Btn:%02X\r\n"
+        "Hop:%08lX [%s]\r\n"
+        "CRC:%02X End:%02X",
         instance->generic.protocol_name,
         instance->generic.data_count_bit,
         (unsigned long)instance->hop,
         (unsigned long)instance->fix,
-        (unsigned long)instance->hop,
         (unsigned long)instance->fix,
         instance->endbyte & 0x3F,
+        (unsigned long)instance->hop,
         fiat_v0_get_button_name(instance->endbyte),
         instance->endbyte & 0x3F,
         instance->endbyte);

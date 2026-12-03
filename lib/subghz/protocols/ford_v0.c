@@ -1,7 +1,9 @@
+#include "../encoder_plugin.h"
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/registry.h>
 #include "ford_v0.h"
+#include "common.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -224,6 +226,8 @@ typedef struct SubGhzProtocolEncoderFordV0 {
     uint32_t count;
     uint8_t checksum;
 } SubGhzProtocolEncoderFordV0;
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderFordV0);
 typedef enum {
     FordV0DecoderStepReset = 0,
     FordV0DecoderStepPreamble,
@@ -256,7 +260,6 @@ static bool ford_v0_process_data(SubGhzProtocolDecoderFordV0* instance);
 // PROTOCOL INTERFACE DEFINITIONS
 // =============================================================================
 
-void subghz_protocol_encoder_ford_v0_free(void* context);
 void subghz_protocol_encoder_ford_v0_stop(void* context);
 LevelDuration subghz_protocol_encoder_ford_v0_yield(void* context);
 
@@ -264,7 +267,7 @@ uint8_t subghz_protocol_decoder_ford_v0_get_hash_data(void* context);
 
 const SubGhzProtocolDecoder subghz_protocol_ford_v0_decoder = {
     .alloc = subghz_protocol_decoder_ford_v0_alloc,
-    .free = subghz_protocol_decoder_ford_v0_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_ford_v0_feed,
     .reset = subghz_protocol_decoder_ford_v0_reset,
     .get_hash_data = subghz_protocol_decoder_ford_v0_get_hash_data,
@@ -275,7 +278,7 @@ const SubGhzProtocolDecoder subghz_protocol_ford_v0_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_ford_v0_encoder = {
     .alloc = subghz_protocol_encoder_ford_v0_alloc,
-    .free = subghz_protocol_encoder_ford_v0_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_ford_v0_deserialize,
     .stop = subghz_protocol_encoder_ford_v0_stop,
     .yield = subghz_protocol_encoder_ford_v0_yield,
@@ -613,13 +616,6 @@ static void subghz_protocol_encoder_ford_v0_get_upload(SubGhzProtocolEncoderFord
     FURI_LOG_I(TAG, "Upload built: %d bursts, size=%zu", FORD_V0_TOTAL_BURSTS, index);
 }
 
-void subghz_protocol_encoder_ford_v0_free(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderFordV0* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
-}
-
 void subghz_protocol_encoder_ford_v0_stop(void* context) {
     furi_check(context);
     SubGhzProtocolEncoderFordV0* instance = context;
@@ -642,8 +638,7 @@ LevelDuration subghz_protocol_encoder_ford_v0_yield(void* context) {
     }
     return ret;
 }
-SubGhzProtocolStatus
-    subghz_protocol_encoder_ford_v0_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(ford_v0)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderFordV0* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -803,11 +798,6 @@ void* subghz_protocol_decoder_ford_v0_alloc(SubGhzEnvironment* environment) {
     instance->base.protocol = &subghz_protocol_ford_v0;
     instance->generic.protocol_name = instance->base.protocol->name;
     return instance;
-}
-
-void subghz_protocol_decoder_ford_v0_free(void* context) {
-    furi_check(context);
-    free(context);
 }
 
 uint8_t subghz_protocol_decoder_ford_v0_get_hash_data(void* context) {

@@ -29,7 +29,6 @@ void* subghz_protocol_decoder_scher_khan_alloc(SubGhzEnvironment* environment);
  * Free SubGhzProtocolDecoderScherKhan.
  * @param context Pointer to a SubGhzProtocolDecoderScherKhan instance
  */
-void subghz_protocol_decoder_scher_khan_free(void* context);
 
 /**
  * Reset decoder SubGhzProtocolDecoderScherKhan.
@@ -50,7 +49,6 @@ void subghz_protocol_decoder_scher_khan_feed(void* context, bool level, uint32_t
  * @param context Pointer to a SubGhzProtocolDecoderScherKhan instance
  * @return hash Hash sum
  */
-uint8_t subghz_protocol_decoder_scher_khan_get_hash_data(void* context);
 
 /**
  * Serialize data SubGhzProtocolDecoderScherKhan.

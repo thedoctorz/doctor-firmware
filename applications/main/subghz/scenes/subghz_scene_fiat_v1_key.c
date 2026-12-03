@@ -21,6 +21,7 @@ static void subghz_scene_fiat_v1_key_replay(SubGhz* subghz) {
 
 void subghz_scene_fiat_v1_key_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_text_input(subghz);
 
     memset(hitag2_key_text, 0, sizeof(hitag2_key_text));
     text_input_reset(subghz->text_input);

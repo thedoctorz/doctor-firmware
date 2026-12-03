@@ -13,6 +13,7 @@ typedef enum {
     SubGhzActivityBackground = 1 << 1,
     SubGhzActivityDecoded = 1 << 2,
     SubGhzActivityBreak = 1 << 3,
+    SubGhzActivityJoined = 1 << 4,
 } SubGhzActivityFlags;
 
 typedef struct {
@@ -26,13 +27,20 @@ typedef struct {
 } SubGhzActivityBucket;
 
 typedef struct {
-    SubGhzActivityBucket buckets[SUBGHZ_ACTIVITY_COLUMNS];
+    uint8_t peak_attenuation;
+    uint8_t background_attenuation;
+    uint8_t flags;
+} SubGhzActivityColumn;
+
+typedef struct {
+    SubGhzActivityColumn columns[SUBGHZ_ACTIVITY_COLUMNS];
     uint8_t next;
 } SubGhzActivityHistory;
 
 typedef struct {
     SubGhzActivityHistory history;
     SubGhzActivityBucket pending;
+    uint16_t previous_context;
     struct {
         uint16_t at_ms; // Low clock bits; samples expire after two seconds.
         int16_t level;

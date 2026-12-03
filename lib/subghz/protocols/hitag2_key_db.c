@@ -277,6 +277,13 @@ bool hitag2_key_db_save_key(uint32_t uid, const uint8_t key[6], uint32_t epoch) 
     return hitag2_key_db_upsert(uid, &record);
 }
 
+bool hitag2_key_db_save_epoch(uint32_t uid, uint32_t epoch) {
+    Hitag2KeyDbRecord record = {0};
+    if(!hitag2_key_db_find(uid, &record) || !record.has_key) return false;
+    record.epoch = epoch & 0x3FFFFUL;
+    return hitag2_key_db_upsert(uid, &record);
+}
+
 bool hitag2_key_db_save_seed(uint32_t uid, uint32_t seed) {
     Hitag2KeyDbRecord record = {0};
     hitag2_key_db_find(uid, &record);

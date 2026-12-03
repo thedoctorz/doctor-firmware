@@ -1,6 +1,6 @@
 #include "stream.h"
 #include "stream_i.h"
-#include "string_stream.h"
+#include "string_stream_i.h"
 #include <core/common_defines.h>
 
 typedef struct {
@@ -49,6 +49,11 @@ void string_stream_shrink_to_fit(Stream* stream) {
     furi_check(stream);
     furi_check(stream->vtable == &string_stream_vtable);
     furi_string_reserve(((StringStream*)stream)->string, 0);
+}
+
+const uint8_t* string_stream_data(const Stream* stream) {
+    furi_check(stream && stream->vtable == &string_stream_vtable);
+    return (const uint8_t*)furi_string_get_cstr(((const StringStream*)stream)->string);
 }
 
 static void string_stream_free(StringStream* stream) {

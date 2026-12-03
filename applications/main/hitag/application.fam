@@ -1,0 +1,32 @@
+App(
+    appid="hitag",
+    name="Hitag",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    targets=["f7"],
+    entry_point="hitag_app",
+    requires=["gui", "dialogs", "notification"],
+    stack_size=4 * 1024,
+    icon="A_Hitag_14",
+    order=25,
+    # Explicit sources (the upstream repo globs; keep it tight and add our bundled HAL).
+    # hal/hitag_hal_rfid.c is a copy of the lfrfid app-side RFID HAL plus the RTF
+    # (reader-talks-first) functions from flipper-hitag2's rtf-hal.patch, so Hitag needs
+    # no firmware change and costs no internal flash.
+    sources=[
+        "hitag_app.c",
+        "hitag_menu.c",
+        "hitag_worker.c",
+        "hitag1.c",
+        "hitag2.c",
+        "hitags.c",
+        "buffer_stream.c",
+        "varint_pair.c",
+        "hitag_frames.c",
+        "hitag2_cipher.c",
+        "hal/hitag_hal_rfid.c",
+    ],
+    fap_icon="icon.png",
+    fap_category="RFID",
+    fap_exclude_libs=["gcc"],
+    fap_description="Hitag1/Hitag2/Hitag S (125 kHz LF) read / sniff / emulate. RTF HAL bundled in-app.",
+)

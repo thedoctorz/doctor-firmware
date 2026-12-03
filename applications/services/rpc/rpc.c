@@ -27,6 +27,8 @@ typedef enum {
 
 #define RPC_ALL_EVENTS (RpcEvtNewData | RpcEvtDisconnect)
 
+#define RPC_SESSION_MIN_FREE_BLOCK (24U * 1024U)
+
 DICT_DEF2(RpcHandlerDict, pb_size_t, M_DEFAULT_OPLIST, RpcHandler, M_POD_OPLIST)
 
 typedef struct {
@@ -406,6 +408,11 @@ static void
 
 RpcSession* rpc_session_open(Rpc* rpc, RpcOwner owner) {
     furi_check(rpc);
+
+    if(memmgr_heap_get_max_free_block() < RPC_SESSION_MIN_FREE_BLOCK) {
+        FURI_LOG_W(TAG, "Insufficient contiguous heap for RPC session");
+        return NULL;
+    }
 
     RpcSession* session = malloc(sizeof(RpcSession));
     session->callbacks_mutex = furi_mutex_alloc(FuriMutexTypeNormal);

@@ -15,6 +15,9 @@ env.Append(
 
 libenv = env.Clone(FW_LIB_NAME="u8g2")
 libenv.ApplyLibFlags()
+# Flash budget: LTO (fat objects, so non-LTO links still work), as lib/subghz does.
+if libenv["FIRMWARE_BUILD_CFG"] != "updater":
+    libenv.Append(CCFLAGS=["-flto", "-ffat-lto-objects"])
 
 sources = libenv.GlobRecursive("*.c")
 

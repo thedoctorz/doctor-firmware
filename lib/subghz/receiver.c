@@ -1,4 +1,4 @@
-#include "receiver.h"
+#include "receiver_i.h"
 
 #include "registry.h"
 #include "protocols/bin_raw.h"
@@ -132,37 +132,34 @@ void subghz_receiver_prepare_session(SubGhzReceiver* instance, SubGhzProtocolFla
         subghz_protocol_decoder_bin_raw_release(instance->bin_raw);
     for
         M_EACH(slot, instance->slots, SubGhzReceiverSlotArray_t) {
-            const bool bin_raw_off =
-                (subghz_receiver_slot_protocol(slot)->flag & SubGhzProtocolFlag_BinRAW) &&
-                !(instance->filter & SubGhzProtocolFlag_BinRAW);
-            const bool needed = slot->pinned ||
-                                (!bin_raw_off && !slot->disabled &&
-                                 (!mod || (subghz_receiver_slot_protocol(slot)->flag & mod)) &&
-                                 (!band || (subghz_receiver_slot_protocol(slot)->flag & band)));
-            if(!needed && slot->allocated) {
-                const SubGhzProtocol* protocol = subghz_receiver_slot_protocol(slot);
+            const SubGhzProtocol* protocol = subghz_receiver_slot_protocol(slot);
+            const bool needed = !slot->disabled &&
+                                (instance->filter != SubGhzProtocolFlag_RAW ||
+                                 (protocol->flag & SubGhzProtocolFlag_RAW)) &&
+                                (!(protocol->flag & SubGhzProtocolFlag_BinRAW) ||
+                                 (instance->filter & SubGhzProtocolFlag_BinRAW)) &&
+                                (!mod || (protocol->flag & mod)) &&
+                                (!band || (protocol->flag & band));
+            if(!needed && !slot->pinned && slot->allocated) {
                 if(protocol->flag & SubGhzProtocolFlag_BinRAW) instance->bin_raw = NULL;
                 protocol->decoder->free(slot->base);
                 slot->protocol = protocol;
                 slot->allocated = false;
             }
-            slot->dispatched = false;
+            slot->dispatched = needed;
         }
     for
         M_EACH(slot, instance->slots, SubGhzReceiverSlotArray_t) {
-            if(!slot->allocated && !slot->disabled &&
-               (!(subghz_receiver_slot_protocol(slot)->flag & SubGhzProtocolFlag_BinRAW) ||
-                (instance->filter & SubGhzProtocolFlag_BinRAW)) &&
-               (!mod || (subghz_receiver_slot_protocol(slot)->flag & mod)) &&
-               (!band || (subghz_receiver_slot_protocol(slot)->flag & band))) {
-                slot->base =
-                    subghz_receiver_slot_protocol(slot)->decoder->alloc(instance->environment);
+            if(slot->dispatched && !slot->allocated) {
+                const SubGhzProtocol* protocol = slot->protocol;
+                slot->base = protocol->decoder->alloc(instance->environment);
                 slot->allocated = true;
-                if(subghz_receiver_slot_protocol(slot)->flag & SubGhzProtocolFlag_BinRAW)
+                if(protocol->flag & SubGhzProtocolFlag_BinRAW)
                     instance->bin_raw = (void*)slot->base;
                 subghz_protocol_decoder_base_set_decoder_callback(
                     (SubGhzProtocolDecoderBase*)slot->base, subghz_receiver_rx_callback, instance);
             }
+            slot->dispatched = false;
         }
     instance->dispatch_dirty = true;
 }
@@ -231,6 +228,7 @@ void subghz_receiver_reset(SubGhzReceiver* instance) {
 
 static void subghz_receiver_rx_callback(SubGhzProtocolDecoderBase* decoder_base, void* context) {
     SubGhzReceiver* instance = context;
+    furi_log_print_format(FuriLogLevelDebug, "SubGhzRx", "CB %s", decoder_base->protocol->name);
     if(instance->callback) {
         const FuriThreadPriority priority = furi_thread_get_current_priority();
         if(priority > FuriThreadPriorityNormal) {
@@ -344,6 +342,11 @@ SubGhzProtocolDecoderBase* subghz_receiver_search_decoder_base_by_name(
             }
         }
     return result;
+}
+
+bool subghz_receiver_prepare_bin_raw(SubGhzReceiver* instance) {
+    return !(instance->filter & SubGhzProtocolFlag_BinRAW) ||
+           (instance->bin_raw && subghz_protocol_decoder_bin_raw_prepare(instance->bin_raw));
 }
 
 void subghz_receiver_decode_rssi(SubGhzReceiver* instance, float rssi) {

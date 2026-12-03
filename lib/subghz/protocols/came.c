@@ -23,6 +23,10 @@
 #define AIRFORCE_COUNT_BIT   18
 #define AIRFORCE_NAME        "Airforce"
 
+#define CAME_12_FOREIGN_TE_MIN 340
+#define CAME_12_GAP_TE_MIN     42
+#define CAME_12_GAP_TE_MAX     52
+
 static const SubGhzBlockConst subghz_protocol_came_const = {
     .te_short = 320,
     .te_long = 640,
@@ -35,7 +39,8 @@ struct SubGhzProtocolDecoderCame {
 
     SubGhzBlockDecoder decoder;
     SubGhzBlockGeneric generic;
-    uint32_t header_te;
+
+    uint32_t te; // sum of the frame's pulses, then the mean Te
 };
 SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(SubGhzProtocolDecoderCame);
 
@@ -190,27 +195,23 @@ void* subghz_protocol_decoder_came_alloc(SubGhzEnvironment* environment) {
         sizeof(SubGhzProtocolDecoderCame), &subghz_protocol_came);
 }
 
-static bool subghz_protocol_came_payload_ok(uint64_t data, uint8_t bits, uint32_t header_te) {
-    if(subghz_protocol_blocks_key_is_degenerate(data, bits)) {
+/** Is this 12 bit frame a foreign one, see CAME_12_FOREIGN_TE_MIN
+ * @param instance Pointer to a SubGhzProtocolDecoderCame instance
+ * @param gap Duration of the gap that ended the frame, us
+ * @return true if the frame belongs to another protocol
+ */
+static bool
+    subghz_protocol_came_is_foreign_12bit(SubGhzProtocolDecoderCame* instance, uint32_t gap) {
+    if(instance->decoder.decode_count_bit != CAME_12_COUNT_BIT) {
         return false;
     }
-
-    if(bits != CAME_12_COUNT_BIT) {
-        return true;
-    }
-
-    if(header_te < (uint32_t)subghz_protocol_came_const.te_short * 41U) {
+    // start bit plus 3 Te per bit
+    uint32_t te = instance->te / (instance->decoder.decode_count_bit * 3 + 1);
+    if(te < CAME_12_FOREIGN_TE_MIN) {
         return false;
     }
-
-    uint8_t open_nibbles = 0;
-    for(uint8_t i = 0; i < 3; i++) {
-        uint8_t nibble = (uint8_t)((data >> (4U * i)) & 0x0FU);
-        if((nibble == 0x0AU) || (nibble == 0x05U)) {
-            open_nibbles++;
-        }
-    }
-    return open_nibbles < 2;
+    uint32_t gap_te = gap / te;
+    return (gap_te < CAME_12_GAP_TE_MIN) || (gap_te > CAME_12_GAP_TE_MAX);
 }
 
 void subghz_protocol_decoder_came_feed(void* context, bool level, uint32_t duration) {
@@ -224,7 +225,6 @@ void subghz_protocol_decoder_came_feed(void* context, bool level, uint32_t durat
             // delta = 150 us x 63 = 9450 us + 17920 us = 27370 us max possible value
             //Found header CAME
             // 26700 us or 24000 us max possible values
-            instance->header_te = duration;
             instance->decoder.parser_step = CameDecoderStepFoundStartBit;
         }
         break;
@@ -238,6 +238,7 @@ void subghz_protocol_decoder_came_feed(void* context, bool level, uint32_t durat
             instance->decoder.parser_step = CameDecoderStepSaveDuration;
             instance->decoder.decode_data = 0;
             instance->decoder.decode_count_bit = 0;
+            instance->te = duration;
         } else {
             instance->decoder.parser_step = CameDecoderStepReset;
         }
@@ -246,29 +247,26 @@ void subghz_protocol_decoder_came_feed(void* context, bool level, uint32_t durat
         if(!level) { //save interval
             if(duration >= (subghz_protocol_came_const.te_short * 4)) {
                 instance->decoder.parser_step = CameDecoderStepFoundStartBit;
-                if((instance->decoder.decode_count_bit ==
-                    subghz_protocol_came_const.min_count_bit_for_found) ||
-                   (instance->decoder.decode_count_bit == AIRFORCE_COUNT_BIT) ||
-                   (instance->decoder.decode_count_bit == PRASTEL_25_COUNT_BIT) ||
-                   /* 42 bit Prastel is a rolling code and lives in prastel.c */
-                   (instance->decoder.decode_count_bit == CAME_24_COUNT_BIT)) {
-                    if(subghz_protocol_came_payload_ok(
-                           instance->decoder.decode_data,
-                           instance->decoder.decode_count_bit,
-                           instance->header_te)) {
-                        instance->generic.serial = 0x0;
-                        instance->generic.btn = 0x0;
+                if(((instance->decoder.decode_count_bit ==
+                     subghz_protocol_came_const.min_count_bit_for_found) ||
+                    (instance->decoder.decode_count_bit == AIRFORCE_COUNT_BIT) ||
+                    (instance->decoder.decode_count_bit == PRASTEL_25_COUNT_BIT) ||
+                    /* 42 bit Prastel is a rolling code and lives in prastel.c */
+                    (instance->decoder.decode_count_bit == CAME_24_COUNT_BIT)) &&
+                   !subghz_protocol_came_is_foreign_12bit(instance, duration)) {
+                    instance->generic.serial = 0x0;
+                    instance->generic.btn = 0x0;
 
-                        instance->generic.data = instance->decoder.decode_data;
-                        instance->generic.data_count_bit = instance->decoder.decode_count_bit;
+                    instance->generic.data = instance->decoder.decode_data;
+                    instance->generic.data_count_bit = instance->decoder.decode_count_bit;
 
-                        if(instance->base.callback)
-                            instance->base.callback(&instance->base, instance->base.context);
-                    }
+                    if(instance->base.callback)
+                        instance->base.callback(&instance->base, instance->base.context);
                 }
                 break;
             }
             instance->decoder.te_last = duration;
+            instance->te += duration;
             instance->decoder.parser_step = CameDecoderStepCheckDuration;
         } else {
             instance->decoder.parser_step = CameDecoderStepReset;
@@ -276,6 +274,7 @@ void subghz_protocol_decoder_came_feed(void* context, bool level, uint32_t durat
         break;
     case CameDecoderStepCheckDuration:
         if(level) {
+            instance->te += duration;
             if((DURATION_DIFF(instance->decoder.te_last, subghz_protocol_came_const.te_short) <
                 subghz_protocol_came_const.te_delta) &&
                (DURATION_DIFF(duration, subghz_protocol_came_const.te_long) <

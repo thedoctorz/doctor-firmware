@@ -41,6 +41,7 @@ libs = env.BuildModules(
         "ieee754_parse_wrap",
         "ble_profile",
         "infrared",
+        "lfrfid",
     ],
 )
 

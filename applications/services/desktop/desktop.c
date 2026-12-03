@@ -44,7 +44,8 @@ static void desktop_usb_state_callback(FuriHalUsbStateEvent state, void* context
 // enumerates, so usb_host_connected stays false and no prompt is shown.
 static void desktop_check_usb_mass_storage(Desktop* desktop) {
     if(desktop->usb_host_connected) {
-        if(!desktop->usb_msc_prompt_shown && !desktop->app_running && !desktop->locked) {
+        if(!desktop->usb_msc_prompt_shown && !desktop->app_running && !desktop->locked &&
+           scene_manager_get_current_scene(desktop->scene_manager) == DesktopSceneMain) {
             desktop->usb_msc_prompt_shown = true;
             view_dispatcher_send_custom_event(
                 desktop->view_dispatcher, DesktopGlobalUsbMountPrompt);

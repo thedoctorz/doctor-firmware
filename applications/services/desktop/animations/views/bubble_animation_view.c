@@ -11,8 +11,15 @@
 #include <input/input.h>
 #include <stdint.h>
 #include <core/dangerous_defines.h>
+#include <toolbox/compress_i.h>
 
 #define ACTIVE_SHIFT 2
+
+typedef struct {
+    Icon icon;
+    const uint8_t* frame;
+    uint8_t data[];
+} BubbleAnimationFreezeFrame;
 
 typedef struct {
     const BubbleAnimation* current;
@@ -259,29 +266,23 @@ static Icon* bubble_animation_clone_first_frame(const Icon* icon_orig) {
     furi_assert(icon_orig->frames);
     furi_assert(icon_orig->frames[0]);
 
-    Icon* icon_clone = malloc(sizeof(Icon));
-    memcpy(icon_clone, icon_orig, sizeof(Icon));
+    const uint8_t* frame = icon_orig->frames[0];
+    const size_t bitmap_size = ROUND_UP_TO(icon_orig->width, 8) * icon_orig->height;
+    const size_t encoded_size = compress_icon_get_encoded_size(frame, bitmap_size);
+    BubbleAnimationFreezeFrame* clone = malloc(sizeof(*clone) + encoded_size);
+    memcpy(&clone->icon, icon_orig, sizeof(Icon));
+    memcpy(clone->data, frame, encoded_size);
+    clone->frame = clone->data;
+    clone->icon.frames = &clone->frame;
+    FURI_CONST_ASSIGN(clone->icon.frame_count, 1);
 
-    icon_clone->frames = malloc(sizeof(uint8_t*));
-    /* icon bitmap can be either compressed or not. It is compressed if
-     * compressed size is less than original, so max size for bitmap is
-     * uncompressed (width * height) + 1 byte (in uncompressed case)
-     * for compressed header
-     */
-    size_t max_bitmap_size = ROUND_UP_TO(icon_orig->width, 8) * icon_orig->height + 1;
-    FURI_CONST_ASSIGN_PTR(icon_clone->frames[0], malloc(max_bitmap_size));
-    memcpy((void*)icon_clone->frames[0], icon_orig->frames[0], max_bitmap_size);
-    FURI_CONST_ASSIGN(icon_clone->frame_count, 1);
-
-    return icon_clone;
+    return &clone->icon;
 }
 
 static void bubble_animation_release_frame(Icon** icon) {
     furi_assert(icon);
     furi_assert(*icon);
 
-    free((void*)(*icon)->frames[0]);
-    free((void*)(*icon)->frames);
     free(*icon);
     *icon = NULL;
 }

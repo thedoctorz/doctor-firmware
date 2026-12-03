@@ -37,6 +37,7 @@ else:
 
 ENV.AppendUnique(
     LINKFLAGS=[
+        "-flto=auto",
         "-specs=nano.specs",
         "-Wl,--gc-sections",
         "-Wl,--undefined=uxTopUsedPriority",

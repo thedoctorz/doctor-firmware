@@ -55,13 +55,12 @@ static void rpc_subghz_send_frame(
     response->command_status = PB_CommandStatus_OK;
     response->has_next = has_next;
     response->which_content = PB_Main_subghz_decode_raw_response_tag;
-    response->content.subghz_decode_raw_response.protocol = protocol ? strdup(protocol) : NULL;
-    response->content.subghz_decode_raw_response.flipper_format =
-        flipper_format ? strdup(flipper_format) : NULL;
+    response->content.subghz_decode_raw_response.protocol = (char*)protocol;
+    response->content.subghz_decode_raw_response.flipper_format = (char*)flipper_format;
     response->content.subghz_decode_raw_response.percent = percent;
     response->content.subghz_decode_raw_response.hit_count = hit_count;
     response->content.subghz_decode_raw_response.activity = activity;
-    rpc_send_and_release(ctx->rpc_subghz->session, response);
+    rpc_send(ctx->rpc_subghz->session, response);
     free(response);
 }
 
@@ -302,8 +301,8 @@ static void rpc_subghz_rx_on_hit(const SubGhzRxHit* hit, void* context) {
 
     PB_Main* event = rpc_subghz_rx_event_alloc(PB_SubGhz_RxEventType_RX_EVENT_HIT);
     PB_SubGhz_RxEvent* payload = &event->content.subghz_rx_event;
-    payload->protocol = hit->protocol ? strdup(hit->protocol) : NULL;
-    payload->flipper_format = hit->flipper_format ? strdup(hit->flipper_format) : NULL;
+    payload->protocol = (char*)hit->protocol;
+    payload->flipper_format = (char*)hit->flipper_format;
     payload->frequency = hit->frequency;
     payload->rssi = hit->rssi;
     payload->timestamp_ms = hit->timestamp_ms;
@@ -313,12 +312,11 @@ static void rpc_subghz_rx_on_hit(const SubGhzRxHit* hit, void* context) {
         const size_t count = hit->pulse_count > SUBGHZ_RX_PULSE_CAPTURE_MAX ?
                                  SUBGHZ_RX_PULSE_CAPTURE_MAX :
                                  hit->pulse_count;
-        payload->pulses = malloc(sizeof(uint32_t) * count);
-        memcpy(payload->pulses, hit->pulses, sizeof(uint32_t) * count);
+        payload->pulses = (uint32_t*)hit->pulses;
         payload->pulses_count = count;
     }
 
-    rpc_send_and_release(rpc_subghz->session, event);
+    rpc_send(rpc_subghz->session, event);
     free(event);
 }
 

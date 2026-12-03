@@ -97,6 +97,8 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_bin_raw_get_string(void* context, FuriString* output);
 
 // Worker-thread RSSI input; release only after joining the decoder worker.
+bool subghz_protocol_decoder_bin_raw_prepare(SubGhzProtocolDecoderBinRAW* instance);
+
 void subghz_protocol_decoder_bin_raw_data_input_rssi(
     SubGhzProtocolDecoderBinRAW* instance,
     float rssi);

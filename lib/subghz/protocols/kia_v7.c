@@ -1,4 +1,6 @@
+#include "../encoder_plugin.h"
 #include "kia_v7.h"
+#include "common.h"
 #include "aes_common.h"
 #include <lib/subghz/registry.h>
 #include "../blocks/const.h"
@@ -242,6 +244,8 @@ struct SubGhzProtocolEncoderKiaV7 {
     bool crc_valid;
 };
 
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderKiaV7);
+
 #define kia_v7_crc8(data, len) subghz_protocol_blocks_crc8((data), (len), 0x7F, 0x4C)
 
 static const char* kia_v7_get_button_name(uint8_t button) {
@@ -426,23 +430,11 @@ static bool kia_v7_encoder_get_upload(SubGhzProtocolEncoderKiaV7* instance) {
     return true;
 }
 
-void subghz_protocol_decoder_kia_v7_free(void* context) {
-    furi_assert(context);
-    free(context);
-}
-
 uint8_t subghz_protocol_decoder_kia_v7_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderKiaV7* instance = context;
     return subghz_protocol_blocks_get_hash_data(
         &instance->decoder, (instance->decoder.decode_count_bit / 8U) + 1U);
-}
-
-void subghz_protocol_encoder_kia_v7_free(void* context) {
-    furi_assert(context);
-    SubGhzProtocolEncoderKiaV7* instance = context;
-    free(instance->encoder.upload);
-    free(instance);
 }
 
 void subghz_protocol_encoder_kia_v7_stop(void* context) {
@@ -469,7 +461,7 @@ LevelDuration subghz_protocol_encoder_kia_v7_yield(void* context) {
 }
 const SubGhzProtocolDecoder subghz_protocol_kia_v7_decoder = {
     .alloc = subghz_protocol_decoder_kia_v7_alloc,
-    .free = subghz_protocol_decoder_kia_v7_free,
+    .free = subghz_protocol_decoder_common_free,
     .feed = subghz_protocol_decoder_kia_v7_feed,
     .reset = subghz_protocol_decoder_kia_v7_reset,
     .get_hash_data = subghz_protocol_decoder_kia_v7_get_hash_data,
@@ -480,7 +472,7 @@ const SubGhzProtocolDecoder subghz_protocol_kia_v7_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_kia_v7_encoder = {
     .alloc = subghz_protocol_encoder_kia_v7_alloc,
-    .free = subghz_protocol_encoder_kia_v7_free,
+    .free = subghz_protocol_encoder_common_free,
     .deserialize = subghz_protocol_encoder_kia_v7_deserialize,
     .stop = subghz_protocol_encoder_kia_v7_stop,
     .yield = subghz_protocol_encoder_kia_v7_yield,
@@ -514,8 +506,7 @@ void* subghz_protocol_encoder_kia_v7_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_kia_v7_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(kia_v7)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
 
     SubGhzProtocolEncoderKiaV7* instance = context;

@@ -1,3 +1,4 @@
+#include "../encoder_plugin.h"
 #include "mazda_v2.h"
 
 #include "common.h"
@@ -39,10 +40,9 @@ static const SubGhzBlockConst subghz_protocol_mazda_v2_const = {
     .min_count_bit_for_found = 63,
 };
 
-static const uint8_t mazda_v2_pat_a[8] = {1, 1, 1, 0, 1, 1, 0, 0};
-static const uint8_t mazda_v2_pat_b[8] = {0, 0, 0, 1, 0, 0, 1, 1};
 static const uint8_t mazda_v2_xor_lo[6] = {0x10, 0x00, 0x02, 0x00, 0x18, 0x6A};
 static const uint8_t mazda_v2_xor_hi[6] = {0x00, 0x00, 0x02, 0x03, 0x33, 0x08};
+static const uint8_t mazda_v2_hop_mask[6] = {0xFF, 0xFF, 0x1F, 0x07, 0xFF, 0x7F};
 
 static const uint8_t mazda_v2_table_default[256][6] = {
     {0xB9, 0x3B, 0x01, 0x03, 0x41, 0x81}, {0xEC, 0xAE, 0x0C, 0x02, 0xF5, 0xF4},
@@ -620,42 +620,16 @@ static void mazda_v2_try_parse(SubGhzProtocolDecoderMazdaV2* instance) {
     const int remain = (int)sample_count - 0x47;
     const uint8_t* samples = instance->samples;
 
-    for(int start = 0; start <= remain; start++) {
-        uint8_t invert = 1;
-        uint8_t pol = 1;
-        bool fail = false;
+    for(int start = 1; start <= remain; start++) {
+        uint8_t sync = 0;
         for(uint8_t i = 0; i < 8; i++) {
-            const uint8_t bit = mazda_v2_sample_get(samples, start + i);
-            const uint8_t pa = mazda_v2_pat_a[i];
-            const uint8_t pb = mazda_v2_pat_b[i];
-            if(bit == pa) {
-                if(bit == pb) {
-                    if((pol == 0) && (invert == 0)) {
-                        fail = true;
-                        break;
-                    }
-                } else if(pol != 0) {
-                    invert = 0;
-                }
-            } else if(bit == pb) {
-                if(invert != 0) {
-                    pol = 0;
-                } else {
-                    fail = true;
-                    break;
-                }
-            } else {
-                fail = true;
-                break;
-            }
+            sync = (uint8_t)((sync << 1) | mazda_v2_sample_get(samples, start + i));
         }
-        if(fail) {
+        if((sync != MAZDA_V2_SYNC) && (sync != (uint8_t)(MAZDA_V2_SYNC ^ 0xFFU))) {
             continue;
         }
-        if((pol == 0) && (invert == 0)) {
-            continue;
-        }
-        pol ^= 1U;
+        const bool invert = (sync != MAZDA_V2_SYNC);
+        const uint8_t pol = mazda_v2_sample_get(samples, start - 1);
 
         unsigned preamble = 0;
         int pos = start;
@@ -799,6 +773,9 @@ static bool mazda_v2_build_upload(SubGhzProtocolEncoderMazdaV2* instance) {
             return false;
         }
     }
+    if(!mazda_v2_add_level(instance, &index, false, MAZDA_V2_TE_SHORT)) {
+        return false;
+    }
 
     uint8_t bytes[9];
     bytes[0] = MAZDA_V2_SYNC;
@@ -862,8 +839,7 @@ LevelDuration subghz_protocol_encoder_mazda_v2_yield(void* context) {
     return subghz_protocol_encoder_common_yield(context);
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_mazda_v2_deserialize(void* context, FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER(mazda_v2)(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderMazdaV2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -893,7 +869,7 @@ SubGhzProtocolStatus
         const uint8_t* row = mazda_v2_table_row(btn, idx);
         bool mismatch = false;
         for(uint8_t i = 0; i < 6; i++) {
-            delta[i] = (uint8_t)(hop[i] ^ row[i]);
+            delta[i] = (uint8_t)((hop[i] ^ row[i]) & mazda_v2_hop_mask[i]);
             if(delta[i]) {
                 mismatch = true;
             }
@@ -1124,15 +1100,16 @@ void subghz_protocol_decoder_mazda_v2_get_string(void* context, FuriString* outp
         output,
         "%s %ubit\r\n"
         "Key:%016llX\r\n"
-        "Btn:%02X [%s]  Hdr:%02X\r\n"
-        "Cnt:%02lX \r\n"
+        "Sn:%02lX Btn:%02X [%s]\r\n"
+        "Cnt:%02lX Hdr:%02X\r\n"
         "Hop:%012llX",
         instance->generic.protocol_name,
         instance->generic.data_count_bit,
         (unsigned long long)instance->generic.data,
+        (unsigned long)(instance->generic.serial & 0xFFUL),
         instance->generic.btn,
         mazda_v2_get_button_name(instance->generic.btn),
-        (uint8_t)instance->generic.extra,
         (unsigned long)(instance->generic.cnt & 0xFFU),
+        (uint8_t)instance->generic.extra,
         (unsigned long long)(instance->generic.data_2 & 0xFFFFFFFFFFFFULL));
 }

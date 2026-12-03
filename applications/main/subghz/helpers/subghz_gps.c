@@ -46,7 +46,7 @@ typedef enum {
 #define WORKER_ALL_EVENTS (WorkerEvtStop | WorkerEvtRxDone | WorkerEvtProbe)
 
 struct SubGhzGps {
-    FuriThread* thread;
+    FuriThread* volatile thread;
     FuriTimer* probe_timer;
     FuriStreamBuffer* rx_stream;
     FuriHalSerialHandle* serial_handle;
@@ -180,7 +180,8 @@ static void subghz_gps_uart_on_irq_cb(
     if(event == FuriHalSerialRxEventData) {
         uint8_t data = furi_hal_serial_async_rx(handle);
         furi_stream_buffer_send(gps->rx_stream, &data, 1, 0);
-        furi_thread_flags_set(furi_thread_get_id(gps->thread), WorkerEvtRxDone);
+        FuriThread* thread = gps->thread;
+        if(thread) furi_thread_flags_set(furi_thread_get_id(thread), WorkerEvtRxDone);
     }
 }
 
@@ -371,6 +372,19 @@ static int32_t subghz_gps_worker(void* context) {
 
 static void subghz_gps_probe_timer_cb(void* context) {
     SubGhzGps* gps = context;
+    if(!gps->thread) {
+        furi_mutex_acquire(gps->mutex, FuriWaitForever);
+        const bool companion = gps->companion_enabled;
+        furi_mutex_release(gps->mutex);
+        if(!companion && !furi_stream_buffer_bytes_available(gps->rx_stream)) {
+            subghz_gps_probe_tick(gps);
+            return;
+        }
+        FuriThread* thread = furi_thread_alloc_ex("SubGhzGpsWorker", 2048, subghz_gps_worker, gps);
+        furi_thread_start(thread);
+        gps->thread = thread;
+        furi_thread_flags_set(furi_thread_get_id(thread), WorkerEvtRxDone);
+    }
     furi_thread_flags_set(furi_thread_get_id(gps->thread), WorkerEvtProbe);
 }
 
@@ -390,8 +404,7 @@ SubGhzGps* subghz_gps_alloc(void) {
 
     gps->rx_stream = furi_stream_buffer_alloc(SUBGHZ_GPS_STREAM_SIZE, 1);
 
-    gps->thread = furi_thread_alloc_ex("SubGhzGpsWorker", 2048, subghz_gps_worker, gps);
-    furi_thread_start(gps->thread);
+    gps->thread = NULL;
 
     if(subghz_gps_acquire_serial(gps)) {
         gps->state = SubGhzGpsStateProbing;
@@ -415,6 +428,7 @@ void subghz_gps_free(SubGhzGps* gps) {
     if(gps->probe_timer) {
         furi_timer_stop(gps->probe_timer);
         furi_timer_free(gps->probe_timer);
+        gps->probe_timer = NULL;
     }
 
     if(gps->thread) {

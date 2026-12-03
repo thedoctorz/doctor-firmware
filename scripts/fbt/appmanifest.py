@@ -46,6 +46,10 @@ class FlipperApplication:
     @dataclass
     class Library:
         name: str
+        # Source root for the library. Defaults to "<app dir>/lib/<name>".
+        # Accepts SCons-style paths, e.g. "#/lib/nfc", to build a library that
+        # lives outside the app directory into the app's .fap.
+        source_root: Optional[str] = None
         fap_include_paths: List[str] = field(default_factory=lambda: ["."])
         sources: List[str] = field(default_factory=lambda: ["*.c*"])
         cflags: List[str] = field(default_factory=list)
@@ -189,7 +193,7 @@ class AppManager:
                     raise FlipperManifestException(
                         f"App {kw.get('appid')} of type {apptype} cannot have '{app_property}' in manifest"
                     )
-        else:
+        elif apptype not in AppBuildset.EXTERNAL_APP_TYPES_MAP:
             for app_property in (
                 "fap_extbuild",
                 "fap_private_libs",

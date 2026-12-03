@@ -1,5 +1,5 @@
-#include "../subghz_i.h"
-#include "../helpers/subghz_txrx_create_protocol_key.h"
+#include <subghz/subghz_i.h>
+#include <subghz/helpers/subghz_txrx_create_protocol_key.h>
 
 #include <machine/endian.h>
 
@@ -18,16 +18,15 @@ void subghz_scene_set_key_on_enter(void* context) {
     uint8_t byte_count = 0;
 
     if(subghz->gen_info->type == GenData) {
-        byte_ptr = (uint8_t*)&subghz->gen_info->data.key;
-        byte_count = sizeof(subghz->gen_info->data.key);
+        subghz->gen_info->data.key = __bswap64(subghz->gen_info->data.key);
+        byte_count = (uint8_t)((subghz->gen_info->data.bits + 7) / 8);
+        byte_ptr = (uint8_t*)&subghz->gen_info->data.key + (sizeof(uint64_t) - byte_count);
     } else {
         furi_crash("Not implemented");
     }
 
     furi_assert(byte_ptr);
     furi_assert(byte_count > 0);
-
-    *((uint64_t*)byte_ptr) = __bswap64(*((uint64_t*)byte_ptr)); // Convert
 
     // Setup view
     ByteInput* byte_input = subghz->byte_input;
@@ -48,23 +47,16 @@ bool subghz_scene_set_key_on_event(void* context, SceneManagerEvent event) {
                 subghz->gen_info->data.key = __bswap64(subghz->gen_info->data.key);
 
                 if(subghz->gen_info->data.te) {
-                    generated_protocol = subghz_txrx_gen_data_protocol_and_te(
-                        subghz->txrx,
-                        subghz->gen_info->mod,
-                        subghz->gen_info->freq,
-                        subghz->gen_info->data.name,
-                        subghz->gen_info->data.key,
-                        subghz->gen_info->data.bits,
-                        subghz->gen_info->data.te);
-                } else {
-                    generated_protocol = subghz_txrx_gen_data_protocol(
-                        subghz->txrx,
-                        subghz->gen_info->mod,
-                        subghz->gen_info->freq,
-                        subghz->gen_info->data.name,
-                        subghz->gen_info->data.key,
-                        subghz->gen_info->data.bits);
+                    scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetTe);
+                    return true;
                 }
+                generated_protocol = subghz_txrx_gen_data_protocol(
+                    subghz->txrx,
+                    subghz->gen_info->mod,
+                    subghz->gen_info->freq,
+                    subghz->gen_info->data.name,
+                    subghz->gen_info->data.key,
+                    subghz->gen_info->data.bits);
             }
 
             consumed = true;
@@ -75,9 +67,9 @@ bool subghz_scene_set_key_on_event(void* context, SceneManagerEvent event) {
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneShowError);
             } else {
                 subghz_file_name_clear(subghz);
-
                 scene_manager_set_scene_state(
-                    subghz->scene_manager, SubGhzSceneSetType, SubGhzCustomEventManagerSet);
+                    subghz->scene_manager, SubGhzSceneSaveName, SubGhzCustomEventManagerSet);
+
                 scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaveName);
             }
         }

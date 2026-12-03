@@ -487,3 +487,51 @@ int32_t hitag2_brute_force_thread_entry(void* arg) {
     }
     return 0;
 }
+
+void hitag2_epoch_search_run(Hitag2EpochState* state) {
+    furi_check(state);
+
+    state->progress_current = 0;
+    state->progress_total = HITAG2_HELL_EPOCH_SPAN;
+    state->status = HITAG2_BF_STATUS_RUNNING;
+
+    const uint32_t start = state->anchor & 0x3FFFFUL;
+    for(uint32_t i = 0U; i < HITAG2_HELL_EPOCH_SPAN; i++) {
+        if((i & (HITAG2_BF_PROGRESS_INTERVAL - 1U)) == 0U) {
+            state->progress_current = i;
+            if(state->cancel) {
+                state->status = (uint8_t)(state->cancel + 3U);
+                return;
+            }
+        }
+
+        const uint32_t epoch = (start + i) & 0x3FFFFUL;
+        uint32_t hop;
+        if(state->kind == Hitag2EpochKindFiat) {
+            hop = fiat_v1_bcm_generate_authenticator(
+                state->uid, state->button, state->control, state->key, epoch);
+        } else {
+            const uint32_t full = (epoch << 10U) | (uint32_t)(state->control & 0x3FFU);
+            hop = hitag2_hell_authenticator(state->uid, state->button, full, state->key);
+        }
+
+        if(hop == state->hop) {
+            state->epoch = epoch;
+            state->progress_current = HITAG2_HELL_EPOCH_SPAN;
+            state->status = HITAG2_BF_STATUS_FOUND;
+            return;
+        }
+    }
+
+    state->progress_current = HITAG2_HELL_EPOCH_SPAN;
+    state->status = (uint8_t)(state->cancel + 3U);
+}
+
+int32_t hitag2_epoch_search_thread_entry(void* arg) {
+    Hitag2EpochState* state = arg;
+    hitag2_epoch_search_run(state);
+    if(state->on_done) {
+        state->on_done(state->on_done_ctx);
+    }
+    return 0;
+}

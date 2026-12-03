@@ -37,6 +37,7 @@ struct PsaBfState {
     uint16_t decrypted_crc;
     uint32_t decrypted_seed;
     uint8_t decrypted_type;
+    uint8_t bf_alg;
 };
 
 void psa_brute_force_run(PsaBfState* state);

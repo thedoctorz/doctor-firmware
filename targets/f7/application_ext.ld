@@ -1,15 +1,59 @@
 FORCE_COMMON_ALLOCATION
 
 SECTIONS {
+    /* The loader finds the entry point relative to .text: keep it first, at 0. */
     .text 0x00000000 : ALIGN(4) {
-        *(.text)
+        *(EXCLUDE_FILE(*.extapps/nfc*:* *.extapps/nfc*/*nfc_scene_*.o *liblfrfid.a:*
+                       *.extapps/passy/*:*.o *.extapps/picopass/*:*.o
+                       *.extapps/passy/scenes/* *.extapps/picopass/scenes/*) .text
+          EXCLUDE_FILE(*.extapps/nfc*:* *.extapps/nfc*/*nfc_scene_*.o *liblfrfid.a:*
+                       *.extapps/passy/*:*.o *.extapps/picopass/*:*.o
+                       *.extapps/passy/scenes/* *.extapps/picopass/scenes/*) .text.*)
         *(.stub)
-        *(.text*)
-        *(.text.*)
-        *(.text._*)
 
         KEEP (*(.init))
         KEEP (*(.fini))
+    }
+
+    /*
+     * NFC apps and plugins: library and scene code in sections of their own.
+     * The loader allocates every section separately, so a plugin then needs a
+     * few blocks of 5-15 KB instead of one 30+ KB block, which a fragmented
+     * heap often cannot provide. Matched by path, so no other app is affected.
+     */
+    .text.nfc_poll : ALIGN(4) {
+        *.extapps/nfc*:*poller*.o(.text .text.*)
+    }
+    .text.nfc_listen : ALIGN(4) {
+        *.extapps/nfc*:*listener*.o(.text .text.*)
+    }
+    .text.nfc_lib : ALIGN(4) {
+        *.extapps/nfc*:*.o(.text .text.*)
+    }
+    .text.nfc_scene : ALIGN(4) {
+        *.extapps/nfc*/*nfc_scene_*.o(.text .text.*)
+    }
+
+    /* Keep the RFID codecs and worker in separate heap allocations. */
+    .text.lfrfid_protocols : ALIGN(4) {
+        *liblfrfid.a:protocol_*.o(.text .text.*)
+    }
+    .text.lfrfid_lib : ALIGN(4) {
+        *liblfrfid.a:*.o(.text .text.*)
+    }
+
+    /* Load the vendored NFC libraries and scenes independently of the app entry point. */
+    .text.nfc_vendor_asn1 : ALIGN(4) {
+        *.extapps/passy/asn1:*.o(.text .text.*)
+        *.extapps/picopass/asn1:*.o(.text .text.*)
+    }
+    .text.nfc_vendor_lib : ALIGN(4) {
+        *.extapps/passy/*:*.o(.text .text.*)
+        *.extapps/picopass/*:*.o(.text .text.*)
+    }
+    .text.nfc_vendor_scenes : ALIGN(4) {
+        *.extapps/passy/scenes/*.o(.text .text.*)
+        *.extapps/picopass/scenes/*.o(.text .text.*)
     }
 
     .rodata : {

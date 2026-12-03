@@ -1,3 +1,4 @@
+#include "../blocks/packed_upload.h"
 #include "toyota.h"
 
 #include "common.h"
@@ -64,9 +65,8 @@ typedef struct {
 } ToyotaBlock;
 
 typedef struct {
-    LevelDuration* samples;
+    SubGhzPackedUpload* packed;
     size_t count;
-    size_t max;
     bool level;
     bool have_level;
     uint8_t pause_count;
@@ -96,6 +96,8 @@ struct SubGhzProtocolEncoderToyota {
     uint8_t key[TOYOTA_PAYLOAD_BYTES];
     uint8_t copy[TOYOTA_PAYLOAD_BYTES];
     uint8_t command;
+
+    SubGhzPackedUpload packed;
 };
 SUBGHZ_ASSERT_ENCODER_GENERIC_LAYOUT(SubGhzProtocolEncoderToyota);
 
@@ -245,19 +247,19 @@ static bool toyota_upload_add(ToyotaUpload* upload, bool level, uint32_t duratio
         upload->level = level;
         return true;
     }
-    if(upload->count > 0 &&
-       level_duration_get_level(upload->samples[upload->count - 1]) == level) {
-        const uint32_t sum =
-            level_duration_get_duration(upload->samples[upload->count - 1]) + duration;
-        upload->samples[upload->count - 1] = level_duration_make(level, sum);
-    } else {
-        if(upload->count >= upload->max) {
-            FURI_LOG_E(TAG, "Size upload exceeds allocated encoder buffer.");
-            return false;
+    if(upload->count > 0) {
+        const LevelDuration last = subghz_packed_upload_get(upload->packed, upload->count - 1);
+        if(level_duration_get_level(last) == level) {
+            duration += level_duration_get_duration(last);
+            upload->count--;
         }
-        upload->samples[upload->count] = level_duration_make(level, duration);
-        upload->count++;
     }
+    const size_t needed = 1 + (duration - 1) / SUBGHZ_PACKED_UPLOAD_MAX_DURATION;
+    if(upload->count + needed > upload->packed->capacity) {
+        FURI_LOG_E(TAG, "Size upload exceeds allocated encoder buffer.");
+        return false;
+    }
+    upload->count = subghz_packed_upload_put(upload->packed, upload->count, level, duration);
     upload->have_level = true;
     upload->level = level;
     return true;
@@ -491,11 +493,10 @@ static bool
 
 static bool toyota_get_upload(SubGhzProtocolEncoderToyota* instance) {
     furi_check(instance);
-    furi_check(instance->encoder.upload);
+    furi_check(instance->packed.data);
 
     ToyotaUpload upload = {
-        .samples = instance->encoder.upload,
-        .max = TOYOTA_UPLOAD_MAX,
+        .packed = &instance->packed,
     };
     uint8_t key[TOYOTA_PAYLOAD_BYTES];
     uint8_t copy[TOYOTA_PAYLOAD_BYTES];
@@ -520,12 +521,25 @@ static LevelDuration subghz_protocol_encoder_toyota_yield(void* context) {
         return level_duration_reset();
     }
 
-    LevelDuration ret = instance->encoder.upload[instance->encoder.front];
-    if(++instance->encoder.front == instance->encoder.size_upload) {
-        if(!subghz_block_generic_global.endless_tx) instance->encoder.repeat--;
-        instance->encoder.front = 0;
-    }
-    return ret;
+    return subghz_packed_upload_yield(&instance->encoder, &instance->packed);
+}
+
+static void subghz_protocol_encoder_toyota_free(void* context) {
+    furi_check(context);
+    SubGhzProtocolEncoderToyota* instance = context;
+    subghz_packed_upload_free(&instance->packed);
+    free(instance->encoder.upload);
+    free(instance);
+}
+
+bool subghz_protocol_encoder_toyota_get_upload_view(
+    void* context,
+    const LevelDuration** upload,
+    size_t* size) {
+    furi_check(context);
+    SubGhzProtocolEncoderToyota* instance = context;
+    return subghz_packed_upload_unpack(
+        &instance->packed, instance->encoder.size_upload, upload, size);
 }
 
 const SubGhzProtocolDecoder subghz_protocol_toyota_decoder = {
@@ -541,7 +555,7 @@ const SubGhzProtocolDecoder subghz_protocol_toyota_decoder = {
 
 const SubGhzProtocolEncoder subghz_protocol_toyota_encoder = {
     .alloc = subghz_protocol_encoder_toyota_alloc,
-    .free = subghz_protocol_encoder_common_free,
+    .free = subghz_protocol_encoder_toyota_free,
     .deserialize = subghz_protocol_encoder_toyota_deserialize,
     .stop = subghz_protocol_encoder_common_stop,
     .yield = subghz_protocol_encoder_toyota_yield,
@@ -769,8 +783,11 @@ void subghz_protocol_decoder_toyota_get_string(void* context, FuriString* output
 void* subghz_protocol_encoder_toyota_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
     SubGhzProtocolEncoderToyota* instance = subghz_protocol_encoder_common_alloc(
-        sizeof(SubGhzProtocolEncoderToyota), &subghz_protocol_toyota, 1, TOYOTA_UPLOAD_MAX);
+        sizeof(SubGhzProtocolEncoderToyota), &subghz_protocol_toyota, 1, 1);
     furi_check(instance);
+    free(instance->encoder.upload);
+    instance->encoder.upload = NULL;
+    subghz_packed_upload_alloc(&instance->packed, TOYOTA_UPLOAD_MAX);
     memset(instance->key, 0, sizeof(instance->key));
     memset(instance->copy, 0, sizeof(instance->copy));
     instance->command = 0;

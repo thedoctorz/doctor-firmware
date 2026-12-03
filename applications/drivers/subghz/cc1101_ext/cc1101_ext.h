@@ -195,6 +195,10 @@ void subghz_device_cc1101_ext_start_async_rx(
     SubGhzDeviceCC1101ExtCaptureCallback callback,
     void* context);
 
+void subghz_device_cc1101_ext_start_async_rx_raw(
+    SubGhzDeviceCC1101ExtCaptureCallback callback,
+    void* context);
+
 /** Disable signal timings capture Resets GPIO and TIM2
  */
 void subghz_device_cc1101_ext_stop_async_rx(void);

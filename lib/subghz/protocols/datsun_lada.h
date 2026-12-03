@@ -13,7 +13,6 @@ extern const SubGhzProtocol subghz_protocol_datsun_lada;
 
 // Decoder functions
 void* subghz_protocol_decoder_datsun_lada_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_decoder_datsun_lada_free(void* context);
 void subghz_protocol_decoder_datsun_lada_reset(void* context);
 void subghz_protocol_decoder_datsun_lada_feed(void* context, bool level, uint32_t duration);
 uint8_t subghz_protocol_decoder_datsun_lada_get_hash_data(void* context);
@@ -27,7 +26,6 @@ void subghz_protocol_decoder_datsun_lada_get_string(void* context, FuriString* o
 
 // Encoder functions
 void* subghz_protocol_encoder_datsun_lada_alloc(SubGhzEnvironment* environment);
-void subghz_protocol_encoder_datsun_lada_free(void* context);
 void subghz_protocol_encoder_datsun_lada_stop(void* context);
 LevelDuration subghz_protocol_encoder_datsun_lada_yield(void* context);
 SubGhzProtocolStatus

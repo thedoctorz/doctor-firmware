@@ -9,6 +9,7 @@
 #include "helpers/subghz_types.h"
 
 typedef struct SubGhzHistory SubGhzHistory;
+typedef struct SubGhzHistoryLabel SubGhzHistoryLabel;
 
 /** Allocate SubGhzHistory
  * 
@@ -91,7 +92,9 @@ DateTime subghz_history_get_datetime(SubGhzHistory* instance, uint16_t idx);
  * @param output    - FuriString* output
  * @param idx       - record index
  */
-void subghz_history_get_text_item_menu(SubGhzHistory* instance, FuriString* output, uint16_t idx);
+SubGhzHistoryLabel* subghz_history_acquire_label(SubGhzHistory* instance, uint16_t idx);
+const char* subghz_history_label_text(const SubGhzHistoryLabel* label);
+void subghz_history_label_release(SubGhzHistoryLabel* label);
 
 /** Get time item menu to history[idx]
  * 
@@ -99,7 +102,6 @@ void subghz_history_get_text_item_menu(SubGhzHistory* instance, FuriString* outp
  * @param output    - FuriString* output
  * @param idx       - record index
  */
-void subghz_history_get_time_item_menu(SubGhzHistory* instance, FuriString* output, uint16_t idx);
 
 /** Get string the remaining number of records to history
  * 
@@ -137,12 +139,14 @@ void subghz_history_set_location(
  * @param instance  - SubGhzHistory instance
  * @param context    - SubGhzProtocolCommon context
  * @param preset    - SubGhzRadioPreset preset
+ * @param air_time
  * @return bool;
  */
 bool subghz_history_add_to_history(
     SubGhzHistory* instance,
     void* context,
-    SubGhzRadioPreset* preset);
+    SubGhzRadioPreset* preset,
+    uint32_t air_time);
 
 /** Add protocol to history tagging the radio source (dual RX)
  *
@@ -150,13 +154,15 @@ bool subghz_history_add_to_history(
  * @param context  - SubGhzProtocolCommon context
  * @param preset   - SubGhzRadioPreset preset
  * @param source   - radio source marker (0 = internal, 1 = external)
+ * @param air_time
  * @return bool;
  */
 bool subghz_history_add_to_history_source(
     SubGhzHistory* instance,
     void* context,
     SubGhzRadioPreset* preset,
-    uint8_t source);
+    uint8_t source,
+    uint32_t air_time);
 
 /** Get the radio source marker of history[idx] (0 = internal, 1 = external)
  *
@@ -172,6 +178,8 @@ uint8_t subghz_history_get_source(SubGhzHistory* instance, uint16_t idx);
  * @param idx       - record index
  * @return SubGhzProtocolCommonLoad*
  */
+void subghz_history_compact(SubGhzHistory* instance);
+
 FlipperFormat* subghz_history_get_raw_data(SubGhzHistory* instance, uint16_t idx);
 FlipperFormat* subghz_history_get_raw_data_copy(SubGhzHistory* instance, uint16_t idx);
 

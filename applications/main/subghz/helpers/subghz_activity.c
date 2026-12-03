@@ -51,7 +51,24 @@ void subghz_activity_advance(SubGhzActivityStream* stream, uint32_t now) {
         if(stream->pending.flags & SubGhzActivityValid) {
             subghz_activity_background(stream, stream->pending.at_ms + SUBGHZ_ACTIVITY_BUCKET_MS);
         }
-        stream->history.buckets[stream->history.next] = stream->pending;
+        const unsigned previous =
+            (stream->history.next + SUBGHZ_ACTIVITY_COLUMNS - 1) % SUBGHZ_ACTIVITY_COLUMNS;
+        const uint8_t previous_flags = stream->history.columns[previous].flags;
+        uint8_t flags = stream->pending.flags;
+        if((flags & SubGhzActivityValid) && (previous_flags & SubGhzActivityValid) &&
+           !((flags | previous_flags) & SubGhzActivityBreak) &&
+           stream->previous_context == stream->pending.context) {
+            flags |= SubGhzActivityJoined;
+        }
+        stream->history.columns[stream->history.next] = (SubGhzActivityColumn){
+            .peak_attenuation = (uint8_t)-stream->pending.peak,
+            // The lowest background bin is -256 half-dB, below the graph floor of -240.
+            .background_attenuation = stream->pending.background < -240 ?
+                                          240 :
+                                          (uint8_t)-stream->pending.background,
+            .flags = flags,
+        };
+        stream->previous_context = stream->pending.context;
         stream->history.next = (stream->history.next + 1) % SUBGHZ_ACTIVITY_COLUMNS;
         const uint32_t next = stream->pending.at_ms + SUBGHZ_ACTIVITY_BUCKET_MS;
         stream->pending = (SubGhzActivityBucket){

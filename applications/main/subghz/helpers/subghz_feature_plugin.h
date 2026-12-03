@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define SUBGHZ_FEATURE_PLUGIN_API_VERSION 2
+#define SUBGHZ_FEATURE_PLUGIN_API_VERSION 3
 
 #define SUBGHZ_FEATURE_PLUGIN_DIR EXT_PATH("apps_data/subghz/plugins/")
 

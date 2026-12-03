@@ -121,6 +121,8 @@ static void subghz_decode_raw_on_rx(
         }
         serialized = subghz_decode_raw_dump_format(format);
         if(!serialized || serialized[0] == '\0') break;
+        flipper_format_free(format);
+        format = NULL;
         if(subghz_decode_raw_seen(ctx, serialized)) break;
 
         ctx->hit_count++;
@@ -135,7 +137,7 @@ static void subghz_decode_raw_on_rx(
     } while(false);
 
     free(serialized);
-    flipper_format_free(format);
+    if(format) flipper_format_free(format);
     subghz_receiver_reset(receiver);
 }
 
@@ -182,6 +184,19 @@ static SubGhzDecodeRawStatus
                 furi_string_set(preset->name, temp);
             }
         }
+        if(furi_string_cmp_str(preset->name, "FuriHalSubGhzPresetCustom") == 0) {
+            uint32_t count = 0;
+            flipper_format_rewind(file);
+            if(!flipper_format_read_string(file, "Custom_preset_module", temp) ||
+               furi_string_cmp_str(temp, "CC1101") != 0) break;
+            flipper_format_rewind(file);
+            if(!flipper_format_get_value_count(file, "Custom_preset_data", &count) ||
+               count < 10U || count > 512U || (count & 1U)) break;
+            preset->data = malloc(count);
+            preset->data_size = count;
+            flipper_format_rewind(file);
+            if(!flipper_format_read_hex(file, "Custom_preset_data", preset->data, count)) break;
+        }
         status = SubGhzDecodeRawStatusOk;
     } while(false);
 
@@ -221,6 +236,7 @@ SubGhzDecodeRawStatus subghz_decode_raw_file(
 
     SubGhzDecodeRawStatus status = subghz_decode_raw_load_preset(path, &ctx.preset);
     if(status != SubGhzDecodeRawStatusOk) {
+        free(ctx.preset.data);
         furi_string_free(ctx.preset.name);
         return status;
     }
@@ -228,6 +244,7 @@ SubGhzDecodeRawStatus subghz_decode_raw_file(
     SubGhzRawFileReader* reader = subghz_raw_file_reader_alloc();
     if(!reader || !subghz_raw_file_reader_open(reader, path)) {
         if(reader) subghz_raw_file_reader_free(reader);
+        free(ctx.preset.data);
         furi_string_free(ctx.preset.name);
         return SubGhzDecodeRawStatusErrorInvalid;
     }
@@ -293,6 +310,7 @@ SubGhzDecodeRawStatus subghz_decode_raw_file(
     for(size_t i = 0; i < ctx.seen_count; i++) {
         furi_string_free(ctx.seen[i]);
     }
+    free(ctx.preset.data);
     furi_string_free(ctx.preset.name);
     return status;
 }

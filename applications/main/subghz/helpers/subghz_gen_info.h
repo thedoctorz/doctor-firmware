@@ -19,6 +19,8 @@ typedef enum {
     GenSecPlus1,
     GenSecPlus2,
     GenPhoenixV2,
+    GenPrastel,
+    GenBelKorn,
 } GenType;
 
 typedef struct {
@@ -31,6 +33,11 @@ typedef struct {
             uint64_t key;
             uint8_t bits;
             uint32_t te;
+            uint16_t te_min;
+            uint16_t te_max;
+            uint32_t gt;
+            uint16_t gt_min;
+            uint16_t gt_max;
         } data;
         struct {
             uint32_t serial;
@@ -90,7 +97,11 @@ typedef struct {
             uint32_t serial;
             uint8_t btn;
             uint16_t cnt;
+            uint16_t ic;
+            uint8_t cert[3];
+            bool cert_wanted;
             bool nice_one;
+            bool o_code;
         } nice_flor_s;
         struct {
             uint32_t serial;
@@ -106,6 +117,16 @@ typedef struct {
             uint8_t btn;
             uint16_t cnt;
         } ditec_gol4;
+        struct {
+            uint32_t serial;
+            uint8_t btn;
+            uint16_t cnt;
+        } prastel;
+        struct {
+            uint8_t serial[5];
+            uint8_t btn;
+            uint16_t cnt;
+        } belkorn;
     };
 } GenInfo;
 

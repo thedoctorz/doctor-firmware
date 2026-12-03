@@ -65,17 +65,9 @@ static inline bool desktop_scene_main_check_none(const char* str) {
 }
 
 static void desktop_scene_main_open_app_or_profile(Desktop* desktop, FavoriteApp* application) {
-    bool load_ok = false;
-    if(strlen(application->name_or_path) > 0) {
-        if(!desktop_scene_main_check_none(application->name_or_path)) {
-            // Load app
-            loader_start_detached_with_gui_error(desktop->loader, application->name_or_path, NULL);
-        }
-        load_ok = true;
-    }
-    // In case of "default" setting
-    if(!load_ok) {
-        loader_start_detached_with_gui_error(desktop->loader, "Passport", NULL);
+    if(strlen(application->name_or_path) > 0 &&
+       !desktop_scene_main_check_none(application->name_or_path)) {
+        loader_start_detached_with_gui_error(desktop->loader, application->name_or_path, NULL);
     }
 }
 

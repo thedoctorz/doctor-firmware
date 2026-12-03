@@ -1,4 +1,5 @@
 #include "star_line.h"
+#include "common.h"
 #include "keeloq_common.h"
 
 #include "../subghz_keystore.h"
@@ -29,6 +30,8 @@ struct SubGhzProtocolDecoderStarLine {
     FuriString* manufacture_from_file;
 };
 
+SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(struct SubGhzProtocolDecoderStarLine);
+
 struct SubGhzProtocolEncoderStarLine {
     SubGhzProtocolEncoderBase base;
 
@@ -40,6 +43,8 @@ struct SubGhzProtocolEncoderStarLine {
 
     FuriString* manufacture_from_file;
 };
+
+SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(struct SubGhzProtocolEncoderStarLine);
 
 typedef enum {
     StarLineDecoderStepReset = 0,
@@ -55,7 +60,7 @@ const SubGhzProtocolDecoder subghz_protocol_star_line_decoder = {
     .feed = subghz_protocol_decoder_star_line_feed,
     .reset = subghz_protocol_decoder_star_line_reset,
 
-    .get_hash_data = subghz_protocol_decoder_star_line_get_hash_data,
+    .get_hash_data = subghz_protocol_decoder_common_get_hash_data,
     .serialize = subghz_protocol_decoder_star_line_serialize,
     .deserialize = subghz_protocol_decoder_star_line_deserialize,
     .get_string = subghz_protocol_decoder_star_line_get_string,
@@ -67,7 +72,7 @@ const SubGhzProtocolEncoder subghz_protocol_star_line_encoder = {
 
     .deserialize = subghz_protocol_encoder_star_line_deserialize,
     .stop = subghz_protocol_encoder_star_line_stop,
-    .yield = subghz_protocol_encoder_star_line_yield,
+    .yield = subghz_protocol_encoder_common_yield,
 };
 
 const SubGhzProtocol subghz_protocol_star_line = {
@@ -325,25 +330,6 @@ void subghz_protocol_encoder_star_line_stop(void* context) {
     SubGhzProtocolEncoderStarLine* instance = context;
     instance->encoder.is_running = false;
     instance->encoder.front = 0;
-}
-
-LevelDuration subghz_protocol_encoder_star_line_yield(void* context) {
-    furi_check(context);
-    SubGhzProtocolEncoderStarLine* instance = context;
-
-    if(instance->encoder.repeat == 0 || !instance->encoder.is_running) {
-        instance->encoder.is_running = false;
-        return level_duration_reset();
-    }
-
-    LevelDuration ret = instance->encoder.upload[instance->encoder.front];
-
-    if(++instance->encoder.front == instance->encoder.size_upload) {
-        if(!subghz_block_generic_global.endless_tx) instance->encoder.repeat--;
-        instance->encoder.front = 0;
-    }
-
-    return ret;
 }
 
 void* subghz_protocol_decoder_star_line_alloc(SubGhzEnvironment* environment) {
@@ -695,13 +681,6 @@ SubGhzProtocolStatus
     } while(false);
 
     return ret;
-}
-
-uint8_t subghz_protocol_decoder_star_line_get_hash_data(void* context) {
-    furi_check(context);
-    SubGhzProtocolDecoderStarLine* instance = context;
-    return subghz_protocol_blocks_get_hash_data(
-        &instance->decoder, (instance->decoder.decode_count_bit / 8) + 1);
 }
 
 void subghz_protocol_decoder_star_line_get_string(void* context, FuriString* output) {

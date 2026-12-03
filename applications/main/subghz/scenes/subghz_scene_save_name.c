@@ -35,6 +35,7 @@ static void
 
 void subghz_scene_save_name_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_text_input(subghz);
 
     // Setup view
     TextInput* text_input = subghz->text_input;
@@ -103,7 +104,7 @@ void subghz_scene_save_name_on_enter(void* context) {
         furi_string_set(subghz->file_path, dir_name);
     }
 
-    strncpy(subghz->file_name_tmp, furi_string_get_cstr(file_name), SUBGHZ_MAX_LEN_NAME);
+    strlcpy(subghz->file_name_tmp, furi_string_get_cstr(file_name), SUBGHZ_MAX_LEN_NAME);
     text_input_set_header_text(text_input, "Name signal");
     text_input_set_result_callback(
         text_input,
@@ -128,6 +129,7 @@ bool subghz_scene_save_name_on_event(void* context, SceneManagerEvent event) {
     const bool from_decode_raw =
         scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW);
     if(event.type == SceneManagerEventTypeBack) {
+        subghz->honda_review.save_sequence = false;
         if(from_decode_raw) {
             if(subghz_path_is_file(subghz->file_path_tmp)) {
                 furi_string_set(subghz->file_path, subghz->file_path_tmp);
@@ -175,17 +177,19 @@ bool subghz_scene_save_name_on_event(void* context, SceneManagerEvent event) {
                         subghz->scene_manager,
                         SubGhzSceneSavedMenu,
                         SubGhzCustomEventManagerNoSet);
+                } else if(subghz->honda_review.save_sequence) {
+                    subghz->honda_review.save_sequence = false;
+                    subghz_save_protocol_to_file(
+                        subghz,
+                        subghz_txrx_get_fff_data(subghz->txrx),
+                        furi_string_get_cstr(subghz->file_path));
                 } else {
-                    if(scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSetType) !=
+                    if(scene_manager_get_scene_state(subghz->scene_manager, SubGhzSceneSaveName) !=
                        SubGhzCustomEventManagerNoSet) {
                         subghz_save_protocol_to_file(
                             subghz,
                             subghz_txrx_get_fff_data(subghz->txrx),
                             furi_string_get_cstr(subghz->file_path));
-                        scene_manager_set_scene_state(
-                            subghz->scene_manager,
-                            SubGhzSceneSetType,
-                            SubGhzCustomEventManagerNoSet);
                     } else {
                         subghz_save_protocol_to_file(
                             subghz,
@@ -236,6 +240,9 @@ bool subghz_scene_save_name_on_event(void* context, SceneManagerEvent event) {
 
 void subghz_scene_save_name_on_exit(void* context) {
     SubGhz* subghz = context;
+
+    scene_manager_set_scene_state(
+        subghz->scene_manager, SubGhzSceneSaveName, SubGhzCustomEventManagerNoSet);
 
     // Clear validator
     void* validator_context = text_input_get_validator_callback_context(subghz->text_input);

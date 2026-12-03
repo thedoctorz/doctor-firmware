@@ -31,6 +31,8 @@
 #define SUBGHZ_ALUTECH_AT_4N_DIR_NAME EXT_PATH("subghz/assets/alutech_at_4n")
 #define SUBGHZ_VAG_KEYS_FILE          EXT_PATH("subghz/assets/vag")
 #define SUBGHZ_HITAG2_KEYS_FILE       EXT_PATH("subghz/assets/hitag2_keys.txt")
+#define SUBGHZ_JLR_KEYS_FILE          EXT_PATH("subghz/assets/jlr_keys.txt")
+#define SUBGHZ_AUDI_BCM2_KEYS_FILE    EXT_PATH("subghz/assets/audi_bcm2_keys")
 
 typedef struct SubGhzProtocolRegistry SubGhzProtocolRegistry;
 typedef struct SubGhzEnvironment SubGhzEnvironment;
@@ -63,8 +65,20 @@ typedef enum {
     SubGhzProtocolStatusErrorEncoderGetUpload = (-12), ///< Payload encoder failure
     // Special Values
     SubGhzProtocolStatusErrorProtocolNotFound = (-13), ///< Protocol not found
+    SubGhzProtocolStatusErrorEncoderUnavailable = (-14), ///< Encoder plugin unavailable
+    SubGhzProtocolStatusErrorEncoderNoMemory = (-15), ///< Insufficient memory for encoder plugin
     SubGhzProtocolStatusReserved = 0x7FFFFFFF, ///< Prevents enum down-size compiler optimization.
 } SubGhzProtocolStatus;
+
+typedef enum {
+    SubGhzProtocolTypeUnknown = 0,
+    SubGhzProtocolTypeStatic,
+    SubGhzProtocolTypeDynamic,
+    SubGhzProtocolTypeRAW,
+    SubGhzProtocolWeatherStation,
+    SubGhzProtocolCustom,
+    SubGhzProtocolTypeBinRAW,
+} SubGhzProtocolType;
 
 // Allocator and Deallocator
 typedef void* (*SubGhzAlloc)(SubGhzEnvironment* environment);
@@ -80,6 +94,7 @@ typedef void (*SubGhzDecoderFeed)(void* decoder, bool level, uint32_t duration);
 typedef void (*SubGhzDecoderReset)(void* decoder);
 typedef uint8_t (*SubGhzGetHashData)(void* decoder);
 typedef void (*SubGhzGetString)(void* decoder, FuriString* output);
+typedef SubGhzProtocolType (*SubGhzGetType)(void* decoder);
 
 // Encoder specific
 typedef void (*SubGhzEncoderStop)(void* encoder);
@@ -96,6 +111,7 @@ typedef struct {
     SubGhzGetString get_string;
     SubGhzSerialize serialize;
     SubGhzDeserialize deserialize;
+    SubGhzGetType get_type;
 } SubGhzProtocolDecoder;
 
 typedef struct {
@@ -106,16 +122,6 @@ typedef struct {
     SubGhzEncoderStop stop;
     SubGhzEncoderYield yield;
 } SubGhzProtocolEncoder;
-
-typedef enum {
-    SubGhzProtocolTypeUnknown = 0,
-    SubGhzProtocolTypeStatic,
-    SubGhzProtocolTypeDynamic,
-    SubGhzProtocolTypeRAW,
-    SubGhzProtocolWeatherStation,
-    SubGhzProtocolCustom,
-    SubGhzProtocolTypeBinRAW,
-} SubGhzProtocolType;
 
 typedef enum {
     SubGhzProtocolFlag_RAW = (1 << 0),

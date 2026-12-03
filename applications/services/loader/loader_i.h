@@ -35,6 +35,7 @@ struct Loader {
     FuriPubSub* pubsub;
     FuriMessageQueue* queue;
     LoaderMenu* loader_menu;
+    LoaderMenuLaunch menu_restore;
     LoaderApplications* loader_applications;
     LoaderAppData app;
 

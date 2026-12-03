@@ -83,6 +83,7 @@ static void subghz_scene_receiver_protocols_enter_callback(void* context, uint32
 
 void subghz_scene_receiver_protocols_on_enter(void* context) {
     SubGhz* subghz = context;
+    subghz_ensure_protocol_list(subghz);
     VariableItemList* list = subghz->protocol_list;
 
     const SubGhzProtocolRegistry* registry =

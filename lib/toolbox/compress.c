@@ -1,4 +1,5 @@
 #include "compress.h"
+#include "compress_i.h"
 
 #include <furi.h>
 #include <lib/heatshrink/heatshrink_encoder.h>
@@ -36,7 +37,7 @@ typedef struct {
     uint16_t compressed_buff_size;
 } CompressHeader;
 
-_Static_assert(sizeof(CompressHeader) == 4, "Incorrect CompressHeader size");
+_Static_assert(sizeof(CompressHeader) == COMPRESS_ICON_HEADER_SIZE, "Incorrect CompressHeader size");
 
 struct CompressIcon {
     heatshrink_decoder* decoder;
@@ -65,19 +66,28 @@ void compress_icon_free(CompressIcon* instance) {
     free(instance);
 }
 
+size_t compress_icon_get_encoded_size(const uint8_t* icon_data, size_t bitmap_size) {
+    furi_check(icon_data);
+    if(icon_data[0]) {
+        const size_t compressed_size = icon_data[2] | ((size_t)icon_data[3] << 8);
+        return sizeof(CompressHeader) + compressed_size;
+    }
+    return 1 + bitmap_size;
+}
+
 void compress_icon_decode(CompressIcon* instance, const uint8_t* icon_data, uint8_t** output) {
     furi_check(instance);
     furi_check(icon_data);
     furi_check(output);
 
-    CompressHeader* header = (CompressHeader*)icon_data;
-    if(header->is_compressed) {
+    if(icon_data[0]) {
+        const size_t encoded_size = compress_icon_get_encoded_size(icon_data, 0);
         size_t decoded_size = 0;
-        bool decoded = header->compressed_buff_size > 0 &&
+        bool decoded = encoded_size > sizeof(CompressHeader) &&
                        compress_decode_internal(
                            instance->decoder,
                            icon_data,
-                           sizeof(CompressHeader) + header->compressed_buff_size,
+                           encoded_size,
                            instance->buffer,
                            instance->buffer_size,
                            &decoded_size);

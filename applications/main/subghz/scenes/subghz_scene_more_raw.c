@@ -118,6 +118,7 @@ bool subghz_scene_more_raw_on_event(void* context, SceneManagerEvent event) {
                     SUBGHZ_RAW_EDIT_APP_PATH,
                     furi_string_get_cstr(subghz->file_path),
                     LoaderDeferredLaunchFlagGui);
+                loader_enqueue_launch(loader, "Sub-GHz", NULL, LoaderDeferredLaunchFlagNone);
                 furi_record_close(RECORD_LOADER);
                 scene_manager_stop(subghz->scene_manager);
                 view_dispatcher_stop(subghz->view_dispatcher);

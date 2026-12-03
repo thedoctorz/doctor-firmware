@@ -3,9 +3,12 @@
 #include <lib/subghz/registry.h>
 #include "psa.h"
 
+#include "../encoder_plugin.h"
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 
+#ifdef SUBGHZ_PSA_ENCODER_PLUGIN_BUILD
 static size_t psa_emit_merge(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
     if(i > 0 && level_duration_get_level(up[i - 1]) == level) {
         uint32_t prev = level_duration_get_duration(up[i - 1]);
@@ -15,6 +18,7 @@ static size_t psa_emit_merge(LevelDuration* up, size_t i, size_t cap, bool level
     if(i < cap) up[i++] = level_duration_make(level, us);
     return i;
 }
+#endif
 
 static void psa_u64_to_bytes_be(uint64_t data, uint8_t bytes[8]) {
     for(size_t j = 0; j < 8; j++)
@@ -192,19 +196,31 @@ static void psa_get_string_setup_editor(
 
 #define TAG "PSAProtocol"
 
-#define PSA_FRAME_BITS 80U
+#define PSA_FRAME_BITS    80U
+#define PSA_PREAMBLE      80U
+#define PSA_FSK_REPEAT    14U
+#define PSA_TE_SLOW       250U
+#define PSA_TE_FAST       125U
+#define PSA_TE_SLOW_DELTA 99U
+#define PSA_TE_FAST_DELTA 49U
 
-static const SubGhzBlockConst subghz_protocol_psa_const = {
-    .te_short = 250,
-    .te_long = 500,
-    .te_delta = 100,
-    .min_count_bit_for_found = PSA_FRAME_BITS,
-};
+static uint32_t psa_te_nominal(uint32_t te) {
+    return (te * 2U < PSA_TE_FAST + PSA_TE_SLOW) ? PSA_TE_FAST : PSA_TE_SLOW;
+}
 
-#define PSA_TE_LONG_250         0xfa
-#define PSA_TE_END_1000         1000
-#define PSA_BUFFER_SIZE         48
-#define PSA_UPLOAD_CAPACITY     325U
+static uint32_t psa_te_sanitize(uint32_t te) {
+    const uint32_t nominal = psa_te_nominal(te);
+    const uint32_t delta = (nominal == PSA_TE_FAST) ? PSA_TE_FAST_DELTA : PSA_TE_SLOW_DELTA;
+    if(te < nominal - delta || te > nominal + delta) return nominal;
+    return te;
+}
+
+static bool psa_te_is_fast(uint32_t te) {
+    return psa_te_nominal(te) == PSA_TE_FAST;
+}
+
+#define PSA_BUFFER_SIZE 48
+#define PSA_UPLOAD_CAPACITY 560U
 #define TEA_DELTA               0x9E3779B9U
 #define TEA_ROUNDS              32
 
@@ -281,6 +297,7 @@ struct SubGhzProtocolDecoderPSA {
     uint32_t status_flag;
     uint16_t decrypted;
     uint8_t mode_serialize;
+    uint16_t te;
 
     uint16_t pattern_counter;
     uint16_t timing_sum;
@@ -297,20 +314,27 @@ struct SubGhzProtocolDecoderPSA {
     uint8_t decrypted_type;
 };
 
-static uint8_t psa_get_btn_code(void) {
+#ifndef SUBGHZ_PSA_ENCODER_PLUGIN_BUILD
+static uint8_t psa_select_button(uint8_t original_button) {
+    if(!subghz_custom_btn_has_original()) {
+        subghz_custom_btn_set_original(original_button);
+    }
     switch(subghz_custom_btn_get()) {
     case SUBGHZ_CUSTOM_BTN_UP:
-        return 0x4;
+        return 0x00; // Lock
     case SUBGHZ_CUSTOM_BTN_OK:
-        return 0x1;
+        return 0x01; // Unlock
     case SUBGHZ_CUSTOM_BTN_DOWN:
-        return 0x2;
+        return 0x02; // Trunk
     case SUBGHZ_CUSTOM_BTN_LEFT:
-        return 0x8;
+        return 0x08; // Unlock3
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0x04; // Lock2
     default:
         return subghz_custom_btn_get_original();
     }
 }
+#endif
 
 struct SubGhzProtocolEncoderPSA {
     SubGhzProtocolEncoderBase base;
@@ -326,9 +350,12 @@ struct SubGhzProtocolEncoderPSA {
     uint8_t type;
     uint8_t seed;
     uint8_t mode;
+    uint8_t bf_alg;
+    uint16_t te;
     uint32_t serial;
     uint16_t crc;
     bool is_running;
+    LevelDuration upload[];
 };
 
 static bool psa_load_decrypted_from_flipper_format(
@@ -371,8 +398,11 @@ static void psa_setup_byte_buffer(
     uint32_t key2_low);
 static void psa_calculate_checksum(uint8_t* buffer);
 static uint8_t psa_calculate_tea_crc(uint32_t v0, uint32_t v1);
-static void psa_tea_encrypt(uint32_t* v0, uint32_t* v1, const uint32_t* key);
 static void psa_unpack_tea_result_to_buffer(uint8_t* buffer, uint32_t v0, uint32_t v1);
+
+#ifdef SUBGHZ_PSA_ENCODER_PLUGIN_BUILD
+static void psa_tea_encrypt(uint32_t* v0, uint32_t* v1, const uint32_t* key);
+static uint16_t psa_calculate_crc16_bf2(uint8_t* buffer, int length);
 
 static void psa_second_stage_xor_encrypt(uint8_t* buffer) {
     uint8_t E6 = buffer[8];
@@ -530,6 +560,99 @@ static void psa_build_buffer_mode36(
     }
 }
 
+static void psa_build_buffer_bf2(
+    SubGhzProtocolEncoderPSA* instance,
+    uint8_t* buffer,
+    uint8_t* preserve_buffer01) {
+    memset(buffer, 0, PSA_BUFFER_SIZE);
+
+    uint32_t serial = instance->serial & 0xFFFFFFU;
+    uint32_t counter = instance->counter & 0xFFFFU;
+    uint8_t wire = instance->button;
+    uint8_t data[6] = {
+        (uint8_t)(serial >> 16),
+        (uint8_t)(serial >> 8),
+        (uint8_t)serial,
+        (uint8_t)(counter >> 8),
+        (uint8_t)counter,
+        wire,
+    };
+    uint16_t crc = psa_calculate_crc16_bf2(data, 6);
+    uint32_t v0 = (serial << 8) | (counter >> 8);
+    uint32_t v1 = ((counter & 0xFFU) << 24) | ((uint32_t)wire << 16) | crc;
+    uint32_t bf_counter = PSA_BF2_START | serial;
+    uint32_t working_key[4] = {
+        PSA_BF2_KEY_SCHEDULE[0] ^ bf_counter,
+        PSA_BF2_KEY_SCHEDULE[1] ^ bf_counter,
+        PSA_BF2_KEY_SCHEDULE[2] ^ bf_counter,
+        PSA_BF2_KEY_SCHEDULE[3] ^ bf_counter,
+    };
+
+    psa_tea_encrypt(&v0, &v1, working_key);
+    psa_unpack_tea_result_to_buffer(buffer, v0, v1);
+
+    if(preserve_buffer01 != NULL) {
+        buffer[0] = preserve_buffer01[0];
+        buffer[1] = preserve_buffer01[1];
+    } else {
+        buffer[0] = buffer[2] ^ buffer[6];
+        buffer[1] = buffer[3] ^ buffer[7];
+    }
+}
+
+static size_t psa_emit_level(
+    LevelDuration* upload,
+    size_t index,
+    size_t cap,
+    bool level,
+    uint32_t us) {
+    if(index >= cap) return index;
+    upload[index++] = level_duration_make(level, us);
+    return index;
+}
+
+static size_t psa_emit_bit(
+    LevelDuration* upload,
+    size_t index,
+    size_t cap,
+    bool bit,
+    uint32_t te) {
+    if(bit) {
+        index = psa_emit_level(upload, index, cap, true, te);
+        index = psa_emit_level(upload, index, cap, false, te);
+    } else {
+        index = psa_emit_level(upload, index, cap, false, te);
+        index = psa_emit_level(upload, index, cap, true, te);
+    }
+    return index;
+}
+
+static size_t psa_emit_frame(
+    LevelDuration* upload,
+    size_t index,
+    size_t cap,
+    uint32_t te,
+    uint16_t preamble,
+    uint64_t key1,
+    uint16_t validation) {
+    for(uint16_t i = 0; i < preamble; i++) {
+        index = psa_emit_level(upload, index, cap, true, te);
+        index = psa_emit_level(upload, index, cap, false, te);
+    }
+    index = psa_emit_level(upload, index, cap, false, te);
+    index = psa_emit_level(upload, index, cap, true, te * 2U);
+    index = psa_emit_level(upload, index, cap, false, te);
+    for(int bit = 63; bit >= 0; bit--) {
+        index = psa_emit_bit(upload, index, cap, ((key1 >> bit) & 1U) != 0U, te);
+    }
+    for(int bit = 15; bit >= 0; bit--) {
+        index = psa_emit_bit(upload, index, cap, ((validation >> bit) & 1U) != 0U, te);
+    }
+    index = psa_emit_level(upload, index, cap, true, te * 4U);
+    index = psa_emit_level(upload, index, cap, false, te * 4U);
+    return index;
+}
+
 static void psa_encoder_build_upload(SubGhzProtocolEncoderPSA* instance) {
     furi_check(instance);
 
@@ -550,6 +673,8 @@ static void psa_encoder_build_upload(SubGhzProtocolEncoderPSA* instance) {
 
     if(instance->mode == 0x23) {
         psa_build_buffer_mode23(instance, buffer, preserve_ptr);
+    } else if(instance->mode == 0x36 && instance->bf_alg == 2) {
+        psa_build_buffer_bf2(instance, buffer, preserve_ptr);
     } else if(instance->mode == 0x36) {
         psa_build_buffer_mode36(instance, buffer, preserve_ptr);
     } else {
@@ -563,96 +688,60 @@ static void psa_encoder_build_upload(SubGhzProtocolEncoderPSA* instance) {
                         ((uint32_t)buffer[6] << 8) | (uint32_t)buffer[7];
     uint16_t validation_field = ((uint16_t)buffer[8] << 8) | (uint16_t)buffer[9];
 
-    size_t index = 0;
-    uint32_t te = PSA_TE_LONG_250;
-
-    for(int i = 0; i < 80; i++) {
-        if(index >= instance->encoder.size_upload - 2) break;
-        instance->encoder.upload[index++] = level_duration_make(true, te);
-        instance->encoder.upload[index++] = level_duration_make(false, te);
-    }
-
-    uint32_t te_long_transition = subghz_protocol_psa_const.te_long;
-    if(index < instance->encoder.size_upload - 3) {
-        instance->encoder.upload[index++] = level_duration_make(false, te);
-        instance->encoder.upload[index++] = level_duration_make(true, te_long_transition);
-        instance->encoder.upload[index++] = level_duration_make(false, te);
-    }
-
-    uint64_t key1_data = ((uint64_t)key1_high << 32) | key1_low;
-    for(int bit = 63; bit >= 0; bit--) {
-        if(index >= instance->encoder.size_upload - 2) break;
-        bool bit_value = (key1_data >> bit) & 1;
-        if(bit_value) {
-            instance->encoder.upload[index++] = level_duration_make(true, te);
-            instance->encoder.upload[index++] = level_duration_make(false, te);
-        } else {
-            instance->encoder.upload[index++] = level_duration_make(false, te);
-            instance->encoder.upload[index++] = level_duration_make(true, te);
-        }
-    }
-
-    for(int bit = 15; bit >= 0; bit--) {
-        if(index >= instance->encoder.size_upload - 2) break;
-        bool bit_value = (validation_field >> bit) & 1;
-        if(bit_value) {
-            instance->encoder.upload[index++] = level_duration_make(true, te);
-            instance->encoder.upload[index++] = level_duration_make(false, te);
-        } else {
-            instance->encoder.upload[index++] = level_duration_make(false, te);
-            instance->encoder.upload[index++] = level_duration_make(true, te);
-        }
-    }
-
-    uint32_t end_duration = PSA_TE_END_1000;
-    if(index < instance->encoder.size_upload - 1) {
-        instance->encoder.upload[index++] = level_duration_make(true, end_duration);
-        instance->encoder.upload[index++] = level_duration_make(false, end_duration);
+    const uint32_t te = instance->te ? psa_te_sanitize(instance->te) : PSA_TE_SLOW;
+    const bool fast = psa_te_is_fast(te);
+    const uint64_t key1_data = ((uint64_t)key1_high << 32) | key1_low;
+    const size_t cap = PSA_UPLOAD_CAPACITY;
+    instance->encoder.size_upload = cap;
+    size_t index = psa_emit_frame(
+        instance->encoder.upload, 0, cap, te, PSA_PREAMBLE, key1_data, validation_field);
+    if(fast) {
+        index = psa_emit_frame(
+            instance->encoder.upload, index, cap, te, PSA_FSK_REPEAT, key1_data, validation_field);
     }
 
     instance->encoder.size_upload = index;
     instance->encoder.front = 0;
-    instance->encoder.repeat = 3;
+    instance->encoder.repeat = fast ? 1U : 3U;
 
     instance->key1_high = key1_high;
     instance->key1_low = key1_low;
     instance->validation_field = validation_field;
     instance->key2_low = (instance->key2_low & 0xFFFF0000UL) | validation_field;
 }
+#endif
 
 void* subghz_protocol_encoder_psa_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolEncoderPSA* instance = malloc(sizeof(SubGhzProtocolEncoderPSA));
-
-    if(instance) {
-        memset(instance, 0, sizeof(SubGhzProtocolEncoderPSA));
-        instance->base.protocol = &subghz_protocol_psa;
-        instance->generic.protocol_name = instance->base.protocol->name;
-
-        if(!instance->encoder.upload || instance->encoder.size_upload < PSA_UPLOAD_CAPACITY) {
-            free(instance->encoder.upload);
-            instance->encoder.upload = malloc(PSA_UPLOAD_CAPACITY * sizeof(LevelDuration));
-            furi_check(instance->encoder.upload);
-        }
-        instance->encoder.size_upload = PSA_UPLOAD_CAPACITY;
-        instance->encoder.repeat = 3;
-        instance->encoder.front = 0;
-        instance->encoder.is_running = false;
-        instance->is_running = false;
+    const size_t bytes = sizeof(SubGhzProtocolEncoderPSA) +
+                         PSA_UPLOAD_CAPACITY * sizeof(LevelDuration);
+    furi_kernel_lock();
+    if(memmgr_heap_get_max_free_block() < bytes + 16) {
+        furi_kernel_unlock();
+        return NULL;
     }
+    SubGhzProtocolEncoderPSA* instance = malloc(bytes);
+    furi_kernel_unlock();
 
+    memset(instance, 0, sizeof(SubGhzProtocolEncoderPSA));
+    instance->base.protocol = &subghz_protocol_psa;
+    instance->generic.protocol_name = instance->base.protocol->name;
+    instance->encoder.upload = instance->upload;
+    instance->encoder.size_upload = PSA_UPLOAD_CAPACITY;
+    instance->encoder.repeat = 3;
     return instance;
 }
 
 void subghz_protocol_encoder_psa_free(void* context) {
     furi_check(context);
-    SubGhzProtocolEncoderPSA* instance = context;
-
-    free(instance);
+    free(context);
 }
 
-SubGhzProtocolStatus
-    subghz_protocol_encoder_psa_deserialize(void* context, FlipperFormat* flipper_format) {
+#ifdef SUBGHZ_PSA_ENCODER_PLUGIN_BUILD
+static SubGhzProtocolStatus psa_encoder_deserialize(
+    void* context,
+    FlipperFormat* flipper_format,
+    const SubGhzEncoderPluginHost* host) {
     furi_check(context);
     SubGhzProtocolEncoderPSA* instance = context;
 
@@ -662,6 +751,13 @@ SubGhzProtocolStatus
     }
     instance->key1_low = (uint32_t)(key1 & 0xFFFFFFFFU);
     instance->key1_high = (uint32_t)((key1 >> 32) & 0xFFFFFFFFU);
+
+    uint32_t te = PSA_TE_SLOW;
+    flipper_format_rewind(flipper_format);
+    if(flipper_format_read_uint32(flipper_format, "TE", &te, 1)) {
+        te = psa_te_sanitize(te);
+    }
+    instance->te = (uint16_t)te;
 
     uint64_t key2 = 0;
     if(!psa_read_key2_u64(flipper_format, &key2)) {
@@ -692,14 +788,10 @@ SubGhzProtocolStatus
     }
 
     uint32_t serial = decoder.decrypted_serial;
-    uint32_t btn = decoder.decrypted_button;
+    uint32_t btn = host->select_button(decoder.decrypted_button);
     uint32_t cnt = decoder.decrypted_counter;
     uint32_t type_val = decoder.decrypted_type;
 
-    if(!subghz_custom_btn_has_original()) {
-        subghz_custom_btn_set_original((uint8_t)btn);
-    }
-    btn = psa_get_btn_code();
     subghz_block_generic_global_button_override_get((uint8_t*)&btn);
     if(!subghz_block_generic_global_counter_override_get(&cnt)) {
         cnt += furi_hal_subghz_get_rolling_counter_mult();
@@ -713,6 +805,13 @@ SubGhzProtocolStatus
     instance->seed = (uint8_t)(decoder.decrypted_seed & 0xFFU);
 
     instance->mode = (instance->type == 0x36) ? 0x36 : 0x23;
+    uint32_t bf_alg = 1;
+    flipper_format_rewind(flipper_format);
+    if(flipper_format_read_uint32(flipper_format, "Bf", &bf_alg, 1) && (bf_alg == 1 || bf_alg == 2)) {
+        instance->bf_alg = (uint8_t)bf_alg;
+    } else {
+        instance->bf_alg = 1;
+    }
 
     psa_encoder_build_upload(instance);
 
@@ -738,11 +837,20 @@ SubGhzProtocolStatus
     flipper_format_insert_or_update_uint32(flipper_format, "Seed", &seed_w, 1);
     uint32_t val_w = instance->validation_field;
     flipper_format_insert_or_update_uint32(flipper_format, "ValidationField", &val_w, 1);
+    uint32_t te_w = instance->te ? instance->te : PSA_TE_SLOW;
+    flipper_format_insert_or_update_uint32(flipper_format, "TE", &te_w, 1);
     subghz_block_generic_global.current_cnt = instance->counter;
 
     instance->is_running = true;
     return SubGhzProtocolStatusOk;
 }
+#else
+SubGhzProtocolStatus
+    subghz_protocol_encoder_psa_deserialize(void* context, FlipperFormat* flipper_format) {
+    return subghz_encoder_plugin_deserialize(
+        "psa_encoder", context, flipper_format, 0, psa_select_button);
+}
+#endif
 
 void subghz_protocol_encoder_psa_stop(void* context) {
     furi_check(context);
@@ -837,6 +945,7 @@ static void psa_second_stage_xor_decrypt(uint8_t* buffer) {
     buffer[7] = temp[6] ^ temp[4] ^ temp[5];
 }
 
+#ifdef SUBGHZ_PSA_ENCODER_PLUGIN_BUILD
 static void psa_tea_encrypt(uint32_t* v0, uint32_t* v1, const uint32_t* key) {
     uint32_t sum = 0;
     for(int i = 0; i < TEA_ROUNDS; i++) {
@@ -849,6 +958,7 @@ static void psa_tea_encrypt(uint32_t* v0, uint32_t* v1, const uint32_t* key) {
         *v1 = *v1 + (temp ^ (((*v0 >> 5) ^ (*v0 << 4)) + *v0));
     }
 }
+#endif
 static inline void psa_tea_decrypt(uint32_t* v0, uint32_t* v1, const uint32_t* key) {
     uint32_t sum = TEA_DELTA * TEA_ROUNDS;
     for(int i = 0; i < TEA_ROUNDS; i++) {
@@ -923,6 +1033,28 @@ static void psa_extract_fields_mode36(uint8_t* buffer, SubGhzProtocolDecoderPSA*
     instance->decrypted_seed = instance->decrypted_serial;
 }
 
+static void psa_extract_fields_bf2(SubGhzProtocolDecoderPSA* instance, uint32_t v0, uint32_t v1) {
+    instance->decrypted_serial = v0 >> 8;
+    instance->decrypted_counter = ((v0 & 0xFFU) << 8) | (v1 >> 24);
+
+    instance->decrypted_button = (uint8_t)((v1 >> 16) & 0xFFU);
+    instance->decrypted_crc = (uint16_t)v1;
+    instance->decrypted_type = 0x36;
+    instance->decrypted_seed = instance->decrypted_serial;
+}
+
+static bool psa_button_plausible(uint32_t plaintext_v0) {
+    switch((plaintext_v0 >> 4) & 0xFU) {
+    case 0x1:
+    case 0x2:
+    case 0x4:
+    case 0x8:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static bool psa_brute_force_decrypt_bf1(
     SubGhzProtocolDecoderPSA* instance,
     uint8_t* buffer,
@@ -948,7 +1080,7 @@ static bool psa_brute_force_decrypt_bf1(
 
         if((counter & 0xFFFFFF) == (dec_v0 >> 8)) {
             uint8_t crc = psa_calculate_tea_crc(dec_v0, dec_v1);
-            if(crc == (dec_v1 & 0xFF)) {
+            if(crc == (dec_v1 & 0xFF) && psa_button_plausible(dec_v0)) {
                 psa_unpack_tea_result_to_buffer(buffer, dec_v0, dec_v1);
                 psa_extract_fields_mode36(buffer, instance);
                 return true;
@@ -991,12 +1123,22 @@ static bool psa_brute_force_decrypt_bf2(
             uint16_t expected_crc = (uint16_t)(dec_v1 & 0xFFFF);
 
             if(crc16 == expected_crc) {
-                psa_extract_fields_mode36(buffer, instance);
+                psa_extract_fields_bf2(instance, dec_v0, dec_v1);
                 return true;
             }
         }
     }
     return false;
+}
+
+static void psa_fill_bf2_state(PsaBfState* state, uint32_t v0, uint32_t v1) {
+    state->decrypted_serial = v0 >> 8;
+    state->decrypted_counter = ((v0 & 0xFFU) << 8) | (v1 >> 24);
+    state->decrypted_button = (uint8_t)((v1 >> 16) & 0xFFU);
+    state->decrypted_crc = (uint16_t)v1;
+    state->decrypted_seed = state->decrypted_serial;
+    state->decrypted_type = 0x36;
+    state->bf_alg = 2;
 }
 
 static void psa_fill_bf_state_from_buffer(PsaBfState* state, uint8_t* buffer) {
@@ -1008,6 +1150,7 @@ static void psa_fill_bf_state_from_buffer(PsaBfState* state, uint8_t* buffer) {
     state->decrypted_crc = (uint16_t)buffer[9];
     state->decrypted_seed = state->decrypted_serial;
     state->decrypted_type = 0x36;
+    state->bf_alg = 1;
 }
 
 #define PSA_BF_PROGRESS_INTERVAL 4096U
@@ -1048,7 +1191,7 @@ void psa_brute_force_run(PsaBfState* state) {
 
         if((counter & 0xFFFFFF) == (dec_v0 >> 8)) {
             uint8_t crc = psa_calculate_tea_crc(dec_v0, dec_v1);
-            if(crc == (dec_v1 & 0xFF)) {
+            if(crc == (dec_v1 & 0xFF) && psa_button_plausible(dec_v0)) {
                 psa_unpack_tea_result_to_buffer(buffer, dec_v0, dec_v1);
                 psa_fill_bf_state_from_buffer(state, buffer);
                 state->progress_current = counter - PSA_BF1_START;
@@ -1092,7 +1235,7 @@ void psa_brute_force_run(PsaBfState* state) {
             uint16_t crc16 = psa_calculate_crc16_bf2(crc_buffer, 6);
             uint16_t expected_crc = (uint16_t)(dec_v1 & 0xFFFF);
             if(crc16 == expected_crc) {
-                psa_fill_bf_state_from_buffer(state, buffer);
+                psa_fill_bf2_state(state, dec_v0, dec_v1);
                 state->progress_current =
                     (PSA_BF1_END - PSA_BF1_START) + (counter - PSA_BF2_START);
                 state->status = PSA_BF_STATUS_FOUND;
@@ -1177,6 +1320,8 @@ bool psa_bf_patch_flipper_format_on_success(FlipperFormat* ff, const PsaBfState*
     uint32_t crc_val = state->decrypted_crc;
     flipper_format_insert_or_update_uint32(ff, "CRC", &crc_val, 1);
     flipper_format_insert_or_update_uint32(ff, "Seed", &state->decrypted_seed, 1);
+    uint32_t bf_alg = state->bf_alg ? state->bf_alg : 1;
+    flipper_format_insert_or_update_uint32(ff, "Bf", &bf_alg, 1);
     return true;
 }
 
@@ -1196,6 +1341,9 @@ static bool psa_direct_xor_decrypt(SubGhzProtocolDecoderPSA* instance, uint8_t* 
 }
 
 static void psa_handle_decoded_frame(SubGhzProtocolDecoderPSA* instance, uint8_t direct_xor_mode) {
+    uint32_t measured = instance->timing_short;
+    if(measured == 0) measured = (direct_xor_mode == 1) ? PSA_TE_SLOW : PSA_TE_FAST;
+    instance->te = (uint16_t)psa_te_sanitize(measured);
     instance->key2_low = instance->decode_data_low;
     instance->key2_high = instance->decode_data_high;
     instance->validation_field = (uint16_t)(instance->decode_data_low & 0xFFFF);
@@ -1345,6 +1493,7 @@ void subghz_protocol_decoder_psa_reset(void* context) {
     instance->decrypted_type = 0;
     instance->decrypted = 0;
     instance->validation_field = 0;
+    instance->te = PSA_TE_SLOW;
 }
 
 void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t duration) {
@@ -1510,6 +1659,9 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_serialize(
         uint32_t val_field = instance->validation_field;
         flipper_format_write_uint32(flipper_format, "ValidationField", &val_field, 1);
 
+        uint32_t te_w = instance->te ? instance->te : PSA_TE_SLOW;
+        flipper_format_write_uint32(flipper_format, "TE", &te_w, 1);
+
         if(instance->decrypted == 0x50 && instance->decrypted_type != 0) {
             flipper_format_insert_or_update_uint32(
                 flipper_format, "Serial", &instance->decrypted_serial, 1);
@@ -1562,6 +1714,13 @@ SubGhzProtocolStatus
         instance->status_flag = 0x80;
         instance->mode_serialize = 0;
 
+        uint32_t te = PSA_TE_SLOW;
+        flipper_format_rewind(flipper_format);
+        if(flipper_format_read_uint32(flipper_format, "TE", &te, 1)) {
+            te = psa_te_sanitize(te);
+        }
+        instance->te = (uint16_t)te;
+
         if(!psa_load_decrypted_from_flipper_format(instance, flipper_format)) {
             psa_decrypt_router(instance, false);
         }
@@ -1571,16 +1730,53 @@ SubGhzProtocolStatus
     return ret;
 }
 
+static const char* const psa_button_names[0x11] = {
+    "Lock",    // 0x00
+    "Unlock",  // 0x01
+    "Trunk",   // 0x02
+    "??",      // 0x03
+    "Lock2",   // 0x04
+    "Unlock2", // 0x05
+    "Trunk2",  // 0x06
+    "??",      // 0x07
+    "Unlock3", // 0x08
+    "??",      // 0x09
+    "??",      // 0x0A
+    "??",      // 0x0B
+    "??",      // 0x0C
+    "??",      // 0x0D
+    "??",      // 0x0E
+    "??",      // 0x0F
+    "Trunk3",  // 0x10
+};
+
+static const char* psa_button_name(uint8_t code) {
+    return (code <= 0x10) ? psa_button_names[code] : "??";
+}
+
 void subghz_protocol_decoder_psa_get_string(void* context, FuriString* output) {
     furi_check(context);
 
     SubGhzProtocolDecoderPSA* instance = context;
-    psa_get_string_setup_editor(instance->decrypted_button, instance->decrypted_counter, 4, 16, 4);
 
     const uint16_t key2_value = (uint16_t)(instance->key2_low & 0xFFFF);
 
     if(instance->decrypted == 0x50 && instance->decrypted_type != 0) {
-        furi_string_cat_printf(output, "%s %ubit\r\n", instance->base.protocol->name, PSA_FRAME_BITS);
+        const uint8_t psa_btn_bits = (instance->decrypted_type == 0x36) ? 8 : 4;
+        psa_get_string_setup_editor(
+            instance->decrypted_button, instance->decrypted_counter, psa_btn_bits, 16, 4);
+        const uint32_t te = instance->te ? instance->te : PSA_TE_SLOW;
+        if(psa_te_is_fast(te)) {
+            furi_string_cat_printf(
+                output,
+                "%s %ubit TE:%lu\r\n",
+                instance->base.protocol->name,
+                PSA_FRAME_BITS,
+                (unsigned long)te);
+        } else {
+            furi_string_cat_printf(
+                output, "%s %ubit\r\n", instance->base.protocol->name, PSA_FRAME_BITS);
+        }
         furi_string_cat_printf(
             output,
             "Key1:%08lX%08lX\r\nKey2:%04X\r\n",
@@ -1590,10 +1786,11 @@ void subghz_protocol_decoder_psa_get_string(void* context, FuriString* output) {
         if(instance->decrypted_type == 0x23) {
             furi_string_cat_printf(
                 output,
-                "Sn:%0*lX Btn:%02X\r\n",
+                "Sn:%0*lX\r\nBtn:%02X [%s]\r\n",
                 (int)6,
                 (unsigned long)instance->decrypted_serial,
-                instance->decrypted_button);
+                instance->decrypted_button,
+                psa_button_name(instance->decrypted_button));
             furi_string_cat_printf(
                 output,
                 "Cnt:%04lX CRC:%02X [OK]\r\nType:%02X Sd:%06lX",
@@ -1604,22 +1801,34 @@ void subghz_protocol_decoder_psa_get_string(void* context, FuriString* output) {
         } else if(instance->decrypted_type == 0x36) {
             furi_string_cat_printf(
                 output,
-                "Sn:%0*lX Btn:%02X\r\n",
+                "Sn:%0*lX\r\nBtn:%02X [%s]\r\n",
                 (int)6,
                 (unsigned long)instance->decrypted_serial,
-                instance->decrypted_button);
+                instance->decrypted_button,
+                psa_button_name(instance->decrypted_button));
             furi_string_cat_printf(
                 output,
-                "Cnt:%lX CRC:%02X [OK]\r\nType:%02X Sd:%06lX",
+                "Cnt:%04lX CRC:%04X [OK]\r\nType:%02X Sd:%06lX",
                 instance->decrypted_counter,
                 instance->decrypted_crc,
                 instance->decrypted_type,
                 instance->decrypted_seed);
-        } else {
-            furi_string_cat_printf(output, "Key2:%04X", (unsigned)key2_value);
         }
+        // Known decrypted types are 0x23/0x36; any other value here means corrupt data. Key1/Key2
+        // were already emitted above, so don't re-print them.
     } else {
-        furi_string_cat_printf(output, "%s %ubit\r\n", instance->base.protocol->name, PSA_FRAME_BITS);
+        const uint32_t te = instance->te ? instance->te : PSA_TE_SLOW;
+        if(psa_te_is_fast(te)) {
+            furi_string_cat_printf(
+                output,
+                "%s %ubit TE:%lu\r\n",
+                instance->base.protocol->name,
+                PSA_FRAME_BITS,
+                (unsigned long)te);
+        } else {
+            furi_string_cat_printf(
+                output, "%s %ubit\r\n", instance->base.protocol->name, PSA_FRAME_BITS);
+        }
         furi_string_cat_printf(
             output,
             "Key1:%08lX%08lX\r\nKey2:%04X\r\n",

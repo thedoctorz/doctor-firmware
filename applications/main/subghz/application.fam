@@ -26,6 +26,9 @@ App(
         "!subghz_scene_set_button.c",
         "!subghz_scene_set_counter.c",
         "!subghz_scene_set_seed.c",
+        "!subghz_scene_set_te.c",
+        "!subghz_scene_set_freq.c",
+        "!subghz_scene_set_gt.c",
         "!subghz_gen_info.c",
         "!subghz_txrx_create_protocol_key.c",
         "!subghz_scene_clean_dupes.c",
@@ -36,6 +39,8 @@ App(
         "!subghz_scene_settings_user_item.c",
         "!subghz_scene_settings_user_text.c",
         "!subghz_scene_settings_user_add.c",
+        "!subghz_scene_signal_settings.c",
+        "!subghz_scene_radio_settings.c",
     ],
     fap_libs=["assets", "hwdrivers"],
     fap_icon="icon.png",
@@ -64,6 +69,79 @@ App(
 )
 
 App(
+    appid="psa_encoder",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="subghz_psa_encoder_plugin_ep",
+    requires=["subghz"],
+    sources=["plugins/psa_encoder/*.c"],
+    fap_exclude_libs=["gcc"],
+)
+
+for encoder in (
+    "mazda_v2",
+    "kia_v0",
+    "kia_v1",
+    "kia_v2",
+    "kia_v7",
+    "ford_v0",
+    "ford_v1",
+    "ford_v2",
+    "honda_v1",
+    "honda_v2",
+    "fiat_v0",
+    "fiat_v1",
+    "hitag2",
+    "chrysler_v0",
+    "renault_v0",
+    "subaru",
+    "subaru_v1",
+    "psa_2button",
+    "audi_v3",
+    "vw_1",
+    "mazda_v0",
+    "fiat_v2",
+    "honda_static",
+    "datsun_lada",
+    "mercedes_v1",
+    "bmw",
+    "nero_radio",
+):
+    hitag2_family = encoder in ("hitag2", "fiat_v1", "fiat_v2")
+    source = "hitag2" if hitag2_family else encoder
+    if hitag2_family:
+        helpers = ["hitag2_key.c", "hitag2_crypto.c", "hitag2_key_db.c"]
+    elif encoder == "kia_v0":
+        helpers = ["aes_common.c"]
+    elif encoder == "ford_v1":
+        helpers = ["aes_common.c", "ford_v1_jlr.c"]
+    elif encoder == "audi_v3":
+        helpers = ["aes_common.c"]
+    else:
+        helpers = []
+    App(
+        appid=f"{encoder}_encoder",
+        apptype=FlipperAppType.PLUGIN,
+        targets=["f7"],
+        entry_point="subghz_encoder_plugin_ep",
+        requires=["subghz"],
+        sources=["plugins/encoder/*.c"],
+        cdefines=[
+            ("SUBGHZ_ENCODER_SOURCE", source),
+            ("SUBGHZ_ENCODER_PLUGIN_ID", f"{encoder}_encoder"),
+            ("SUBGHZ_ENCODER_DESERIALIZE", f"subghz_protocol_encoder_{encoder}_deserialize"),
+        ],
+        fap_private_libs=[
+            Lib(
+                name="encoder_helpers",
+                source_root="#/lib/subghz/protocols",
+                sources=helpers,
+            )
+        ] if helpers else [],
+        fap_exclude_libs=["gcc"],
+    )
+
+App(
     appid="subghz_frequency_analyzer",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],
@@ -88,6 +166,9 @@ App(
         "scenes/subghz_scene_set_button.c",
         "scenes/subghz_scene_set_counter.c",
         "scenes/subghz_scene_set_seed.c",
+        "scenes/subghz_scene_set_te.c",
+        "scenes/subghz_scene_set_freq.c",
+        "scenes/subghz_scene_set_gt.c",
         "helpers/subghz_gen_info.c",
         "helpers/subghz_txrx_create_protocol_key.c",
     ],
@@ -124,6 +205,21 @@ App(
         "scenes/subghz_scene_settings_user_item.c",
         "scenes/subghz_scene_settings_user_text.c",
         "scenes/subghz_scene_settings_user_add.c",
+    ],
+    fap_libs=["assets", "hwdrivers"],
+    fap_exclude_libs=["gcc"],
+)
+
+App(
+    appid="subghz_settings",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="subghz_settings_ep",
+    requires=["subghz"],
+    sources=[
+        "plugins/settings/*.c",
+        "scenes/subghz_scene_signal_settings.c",
+        "scenes/subghz_scene_radio_settings.c",
     ],
     fap_libs=["assets", "hwdrivers"],
     fap_exclude_libs=["gcc"],
