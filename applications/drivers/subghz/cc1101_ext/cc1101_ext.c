@@ -926,7 +926,6 @@ static void subghz_device_cc1101_ext_capture_drain(void) {
     rx->service_ticks = now;
     const bool flood = !rx->stopping && backlog >= 64u && backlog * 10u > elapsed * 3u;
     if(lost || flood) {
-
         if(!rx->stopping)
             subghz_device_cc1101_ext_capture_rearm();
         else
@@ -1382,7 +1381,6 @@ bool subghz_device_cc1101_ext_hop_get_shadow(uint8_t* out) {
     return true;
 }
 
-
 void subghz_device_cc1101_ext_stop_async_rx(void) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateAsyncRx);
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateIdle;
@@ -1529,33 +1527,44 @@ static void subghz_device_cc1101_ext_press_off(void) {
     furi_hal_spi_release(subghz_device_cc1101_ext->spi_bus_handle);
 }
 
-static bool subghz_device_cc1101_ext_dma_start(SubGhzDeviceCC1101ExtCallback callback, void* context, uint32_t deadline);
+static bool subghz_device_cc1101_ext_dma_start(
+    SubGhzDeviceCC1101ExtCallback callback,
+    void* context,
+    uint32_t deadline);
 static bool subghz_device_cc1101_ext_dma_complete(void);
 static void subghz_device_cc1101_ext_dma_stop(void);
 
 bool subghz_device_cc1101_ext_start_async_tx(SubGhzDeviceCC1101ExtCallback callback, void* context) {
     if(subghz_device_cc1101_ext->regulation != SubGhzDeviceCC1101ExtRegulationTxRx) return false;
-    if(subghz_captured_press_start(callback, context, subghz_device_cc1101_ext_dma_start,
-        subghz_device_cc1101_ext_dma_complete, subghz_device_cc1101_ext_dma_stop, subghz_device_cc1101_ext_press_off)) return true;
+    if(subghz_captured_press_start(
+           callback,
+           context,
+           subghz_device_cc1101_ext_dma_start,
+           subghz_device_cc1101_ext_dma_complete,
+           subghz_device_cc1101_ext_dma_stop,
+           subghz_device_cc1101_ext_press_off))
+        return true;
     return subghz_device_cc1101_ext_dma_start(callback, context, 0);
 }
 
-static bool subghz_device_cc1101_ext_dma_start(SubGhzDeviceCC1101ExtCallback callback, void* context, uint32_t deadline) {
+static bool subghz_device_cc1101_ext_dma_start(
+    SubGhzDeviceCC1101ExtCallback callback,
+    void* context,
+    uint32_t deadline) {
     furi_assert(subghz_device_cc1101_ext->state == SubGhzDeviceCC1101ExtStateIdle);
     furi_assert(callback);
 
     //If transmission is prohibited by regional settings
     if(subghz_device_cc1101_ext->regulation != SubGhzDeviceCC1101ExtRegulationTxRx) return false;
 
-
-
     subghz_device_cc1101_ext->async_tx.callback = callback;
     subghz_device_cc1101_ext->async_tx.callback_context = context;
 
     subghz_device_cc1101_ext->state = SubGhzDeviceCC1101ExtStateAsyncTx;
 
-    if(!subghz_device_cc1101_ext->async_tx.buffer) subghz_device_cc1101_ext->async_tx.buffer =
-        malloc(SUBGHZ_DEVICE_CC1101_EXT_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
+    if(!subghz_device_cc1101_ext->async_tx.buffer)
+        subghz_device_cc1101_ext->async_tx.buffer =
+            malloc(SUBGHZ_DEVICE_CC1101_EXT_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
 
     // use first DMA to update timer TIM17 durations, but TIM17 have not output chanel
     // so we use second DMA to transfer data from gpio_tx_buff directly to gpio pin using BSSR.
@@ -1649,14 +1658,16 @@ static bool subghz_device_cc1101_ext_dma_start(SubGhzDeviceCC1101ExtCallback cal
         LL_TIM_GenerateEvent_UPDATE(TIM17);
         const GpioPin* data_gpio = subghz_device_cc1101_ext->g0_pin;
         const bool inverted = subghz_captured_press_inverted();
-        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[0] = inverted ?
-            (uint32_t)data_gpio->pin << GPIO_NUMBER : (uint32_t)data_gpio->pin;
-        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[1] = inverted ?
-            (uint32_t)data_gpio->pin : (uint32_t)data_gpio->pin << GPIO_NUMBER;
+        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[0] =
+            inverted ? (uint32_t)data_gpio->pin << GPIO_NUMBER : (uint32_t)data_gpio->pin;
+        subghz_device_cc1101_ext->async_tx.gpio_tx_buff[1] =
+            inverted ? (uint32_t)data_gpio->pin : (uint32_t)data_gpio->pin << GPIO_NUMBER;
         furi_hal_gpio_write(data_gpio, !inverted);
         LL_DMA_EnableChannel(SUBGHZ_DEVICE_CC1101_EXT_DMA_CH4_DEF);
     }
-    if(deadline) while((int32_t)(DWT->CYCCNT - deadline) < 0) { }
+    if(deadline)
+        while((int32_t)(DWT->CYCCNT - deadline) < 0) {
+        }
     subghz_device_cc1101_ext_tx();
 
     LL_TIM_SetCounter(TIM17, 0);

@@ -35,11 +35,7 @@ void subghz_scene_start_on_enter(void* context) {
     submenu_add_item(
         subghz->submenu, "Saved", SubmenuIndexSaved, subghz_scene_start_submenu_callback, subghz);
     submenu_add_item(
-        subghz->submenu,
-        "JAM!",
-        SubmenuIndexRawRxTx,
-        subghz_scene_start_submenu_callback,
-        subghz);
+        subghz->submenu, "JAM!", SubmenuIndexRawRxTx, subghz_scene_start_submenu_callback, subghz);
     submenu_add_item(
         subghz->submenu,
         "Add Manually",

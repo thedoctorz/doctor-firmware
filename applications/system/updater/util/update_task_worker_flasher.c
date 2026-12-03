@@ -349,8 +349,8 @@ int32_t update_task_worker_flash_writer(void* context) {
         }
 
         if(update_task->state.groups & UpdateTaskStageGroupFirmware) {
-            CHECK_RESULT(update_task_write_dfu(
-                update_task, (size_t)furi_hal_flash_get_free_end_address()));
+            CHECK_RESULT(
+                update_task_write_dfu(update_task, (size_t)furi_hal_flash_get_free_end_address()));
         }
 
         furi_hal_rtc_set_boot_mode(FuriHalRtcBootModePostUpdate);

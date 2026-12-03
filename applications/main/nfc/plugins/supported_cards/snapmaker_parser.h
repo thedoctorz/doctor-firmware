@@ -48,19 +48,37 @@ static void sm_sha256_block(SmSha256* c, const uint8_t p[64]) {
     for(size_t i = 0; i < 64; i++) {
         uint32_t t1 = h + (sm_rotr(e, 6) ^ sm_rotr(e, 11) ^ sm_rotr(e, 25)) +
                       ((e & f) ^ (~e & g)) + k[i] + w[i];
-        uint32_t t2 = (sm_rotr(a, 2) ^ sm_rotr(a, 13) ^ sm_rotr(a, 22)) +
-                      ((a & b) ^ (a & cc) ^ (b & cc));
-        h = g; g = f; f = e; e = d + t1;
-        d = cc; cc = b; b = a; a = t1 + t2;
+        uint32_t t2 =
+            (sm_rotr(a, 2) ^ sm_rotr(a, 13) ^ sm_rotr(a, 22)) + ((a & b) ^ (a & cc) ^ (b & cc));
+        h = g;
+        g = f;
+        f = e;
+        e = d + t1;
+        d = cc;
+        cc = b;
+        b = a;
+        a = t1 + t2;
     }
-    c->state[0] += a; c->state[1] += b; c->state[2] += cc; c->state[3] += d;
-    c->state[4] += e; c->state[5] += f; c->state[6] += g; c->state[7] += h;
+    c->state[0] += a;
+    c->state[1] += b;
+    c->state[2] += cc;
+    c->state[3] += d;
+    c->state[4] += e;
+    c->state[5] += f;
+    c->state[6] += g;
+    c->state[7] += h;
 }
 
 static void sm_sha256_init(SmSha256* c) {
     static const uint32_t iv[8] = {
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+        0x6a09e667,
+        0xbb67ae85,
+        0x3c6ef372,
+        0xa54ff53a,
+        0x510e527f,
+        0x9b05688c,
+        0x1f83d9ab,
+        0x5be0cd19};
     memcpy(c->state, iv, sizeof(iv));
     c->bit_len = 0;
     c->buf_len = 0;
@@ -86,7 +104,8 @@ static void sm_sha256_final(SmSha256* c, uint8_t out[32]) {
         c->buf_len = 0;
     }
     memset(c->buf + c->buf_len, 0, 56 - c->buf_len);
-    for(int i = 0; i < 8; i++) c->buf[56 + i] = (uint8_t)(c->bit_len >> (56 - 8 * i));
+    for(int i = 0; i < 8; i++)
+        c->buf[56 + i] = (uint8_t)(c->bit_len >> (56 - 8 * i));
     sm_sha256_block(c, c->buf);
     for(int i = 0; i < 8; i++) {
         out[4 * i] = (uint8_t)(c->state[i] >> 24);
@@ -97,18 +116,20 @@ static void sm_sha256_final(SmSha256* c, uint8_t out[32]) {
 }
 
 // key_len must be <= 64 (true for every caller here: salts are 25/32 bytes, PRK is 32).
-static void sm_hmac_sha256(
-    const uint8_t* key, size_t key_len, const uint8_t* d, size_t n, uint8_t out[32]) {
+static void
+    sm_hmac_sha256(const uint8_t* key, size_t key_len, const uint8_t* d, size_t n, uint8_t out[32]) {
     uint8_t pad[64], inner[32];
     SmSha256 c;
     memset(pad, 0x36, 64);
-    for(size_t i = 0; i < key_len; i++) pad[i] ^= key[i];
+    for(size_t i = 0; i < key_len; i++)
+        pad[i] ^= key[i];
     sm_sha256_init(&c);
     sm_sha256_update(&c, pad, 64);
     sm_sha256_update(&c, d, n);
     sm_sha256_final(&c, inner);
     memset(pad, 0x5c, 64);
-    for(size_t i = 0; i < key_len; i++) pad[i] ^= key[i];
+    for(size_t i = 0; i < key_len; i++)
+        pad[i] ^= key[i];
     sm_sha256_init(&c);
     sm_sha256_update(&c, pad, 64);
     sm_sha256_update(&c, inner, 32);
@@ -120,7 +141,10 @@ static void sm_hmac_sha256(
 // Key A and key B use different salts.
 #define SM_SECTORS 16
 
-static void sm_derive_keys(const uint8_t uid[4], uint8_t key_a[SM_SECTORS][6], uint8_t key_b[SM_SECTORS][6]) {
+static void sm_derive_keys(
+    const uint8_t uid[4],
+    uint8_t key_a[SM_SECTORS][6],
+    uint8_t key_b[SM_SECTORS][6]) {
     static const char salt_a[] = "Snapmaker_qwertyuiop[,.;]";
     static const char salt_b[] = "Snapmaker_qwertyuiop[,.;]_1q2w3e";
     for(int kind = 0; kind < 2; kind++) {
@@ -167,24 +191,65 @@ static inline uint16_t sm_le16(const uint8_t* p) {
 
 static const char* sm_main_type_name(uint16_t v) {
     switch(v) {
-    case 1: return "PLA"; case 2: return "PETG"; case 3: return "ABS"; case 4: return "TPU";
-    case 5: return "PVA"; case 6: return "ASA"; case 9: return "PA"; case 10: return "PA-CF";
-    case 11: return "PA-GF"; case 12: return "PC"; case 17: return "PETG-CF";
-    case 20: return "PLA-CF"; case 22: return "PEBA"; case 23: return "TPE";
-    default: return NULL;
+    case 1:
+        return "PLA";
+    case 2:
+        return "PETG";
+    case 3:
+        return "ABS";
+    case 4:
+        return "TPU";
+    case 5:
+        return "PVA";
+    case 6:
+        return "ASA";
+    case 9:
+        return "PA";
+    case 10:
+        return "PA-CF";
+    case 11:
+        return "PA-GF";
+    case 12:
+        return "PC";
+    case 17:
+        return "PETG-CF";
+    case 20:
+        return "PLA-CF";
+    case 22:
+        return "PEBA";
+    case 23:
+        return "TPE";
+    default:
+        return NULL;
     }
 }
 
 static const char* sm_sub_type_name(uint16_t v) {
     static const char* const names[] = {
-        "", "Basic", "Matte", "SnapSpeed", "Silk", "Support", "HF", "95A", "95A HF",
-        "90A", "85A", "Wood", "Translucent", "Full Spectrum", "Glow", "Rainbow", "Marble"};
+        "",
+        "Basic",
+        "Matte",
+        "SnapSpeed",
+        "Silk",
+        "Support",
+        "HF",
+        "95A",
+        "95A HF",
+        "90A",
+        "85A",
+        "Wood",
+        "Translucent",
+        "Full Spectrum",
+        "Glow",
+        "Rainbow",
+        "Marble"};
     return v < sizeof(names) / sizeof(names[0]) ? names[v] : NULL;
 }
 
 static void sm_copy_str(char* dst, const uint8_t* src, size_t n) {
     size_t i;
-    for(i = 0; i < n && src[i] >= 0x20 && src[i] <= 0x7e; i++) dst[i] = (char)src[i];
+    for(i = 0; i < n && src[i] >= 0x20 && src[i] <= 0x7e; i++)
+        dst[i] = (char)src[i];
     dst[i] = 0;
 }
 
@@ -217,8 +282,8 @@ static bool sm_decode(const uint8_t* mem, SmFilament* f) {
     f->other_layer_temp = sm_le16(mem + 158);
     sm_copy_str(f->mf_date, mem + 160, 8);
     f->rsa_key_version = sm_le16(mem + 168);
-    return sm_main_type_name(f->main_type) != NULL && f->color_count >= 1 &&
-           f->color_count <= 5 && f->vendor[0] != 0;
+    return sm_main_type_name(f->main_type) != NULL && f->color_count >= 1 && f->color_count <= 5 &&
+           f->vendor[0] != 0;
 }
 
 // ---- OpenSpool export (U1 Extended firmware reads this from an NTAG215/216) ----
@@ -227,7 +292,8 @@ static bool sm_decode(const uint8_t* mem, SmFilament* f) {
 #define SM_JSON_MAX 320
 
 static size_t sm_cat(char* out, size_t cap, size_t len, const char* s) {
-    while(*s && len + 1 < cap) out[len++] = *s++;
+    while(*s && len + 1 < cap)
+        out[len++] = *s++;
     out[len] = 0;
     return len;
 }
@@ -245,17 +311,28 @@ static size_t sm_cat_u(char* out, size_t cap, size_t len, uint32_t v) {
 
 static size_t sm_cat_hex(char* out, size_t cap, size_t len, const uint8_t rgb[3]) {
     static const char d[] = "0123456789ABCDEF";
-    char tmp[7] = {d[rgb[0] >> 4], d[rgb[0] & 15], d[rgb[1] >> 4], d[rgb[1] & 15],
-                   d[rgb[2] >> 4], d[rgb[2] & 15], 0};
+    char tmp[7] = {
+        d[rgb[0] >> 4],
+        d[rgb[0] & 15],
+        d[rgb[1] >> 4],
+        d[rgb[1] & 15],
+        d[rgb[2] >> 4],
+        d[rgb[2] & 15],
+        0};
     return sm_cat(out, cap, len, tmp);
 }
 
 // Returns the JSON length. Zero-valued optional fields are left out.
-static __attribute__((unused)) size_t sm_openspool_json(const SmFilament* f, char out[SM_JSON_MAX]) {
+static __attribute__((unused)) size_t
+    sm_openspool_json(const SmFilament* f, char out[SM_JSON_MAX]) {
     size_t n = 0, cap = SM_JSON_MAX;
     out[0] = 0;
     n = sm_cat(out, cap, n, "{\"protocol\":\"openspool\",\"version\":\"1.0\",\"brand\":\"");
-    n = sm_cat(out, cap, n, f->vendor[0] ? f->vendor : (f->manufacturer[0] ? f->manufacturer : "Snapmaker"));
+    n = sm_cat(
+        out,
+        cap,
+        n,
+        f->vendor[0] ? f->vendor : (f->manufacturer[0] ? f->manufacturer : "Snapmaker"));
     n = sm_cat(out, cap, n, "\",\"type\":\"");
     n = sm_cat(out, cap, n, sm_main_type_name(f->main_type));
     const char* sub = sm_sub_type_name(f->sub_type);
@@ -293,7 +370,8 @@ static __attribute__((unused)) size_t sm_openspool_json(const SmFilament* f, cha
 
 // NTAG user memory image: TLV 0x03 wrapping one MIME record (application/json), then 0xFE.
 // Returns bytes written, 0 if it does not fit.
-static __attribute__((unused)) size_t sm_ndef_build(const char* json, size_t json_len, uint8_t* out, size_t cap) {
+static __attribute__((unused)) size_t
+    sm_ndef_build(const char* json, size_t json_len, uint8_t* out, size_t cap) {
     static const char mime[] = "application/json";
     const size_t type_len = sizeof(mime) - 1;
     bool sr = json_len < 256;

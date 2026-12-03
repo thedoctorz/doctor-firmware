@@ -100,7 +100,6 @@
 #include "toyota.h"
 #include "datsun_lada.h"
 
-
 #include "bin_raw.h"
 #include "freezer.h"
 #include "faac_tm.h"

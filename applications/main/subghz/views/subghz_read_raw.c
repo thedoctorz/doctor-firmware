@@ -207,7 +207,6 @@ void subghz_read_raw_draw_scale(Canvas* canvas, SubGhzReadRAWModel* model) {
 }
 
 void subghz_read_raw_draw_rssi(Canvas* canvas, SubGhzReadRAWModel* model) {
-
     const int baseline = 47;
     const bool wrapped = model->rssi_history_end;
     const int cursor = wrapped ? SUBGHZ_READ_RAW_RSSI_HISTORY_SIZE : model->ind_write;
@@ -215,9 +214,8 @@ void subghz_read_raw_draw_rssi(Canvas* canvas, SubGhzReadRAWModel* model) {
     for(int x = wrapped ? 1 : 0; x <= cursor + 1; x++) {
         uint8_t level = model->rssi_current;
         if(x <= cursor) {
-            level = model->rssi_history[wrapped ? (model->ind_write + x) %
-                                                      SUBGHZ_READ_RAW_RSSI_HISTORY_SIZE :
-                                                  x];
+            level = model->rssi_history
+                        [wrapped ? (model->ind_write + x) % SUBGHZ_READ_RAW_RSSI_HISTORY_SIZE : x];
         }
         const int y = MAX(baseline - level, 13);
         subghz_receiver_activity_draw_fill(canvas, x, y, baseline);

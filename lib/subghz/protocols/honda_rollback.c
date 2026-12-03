@@ -71,7 +71,8 @@ static uint64_t honda_rollback_u64(const uint8_t* bytes) {
     return value;
 }
 
-static void honda_rollback_set_frame(SubGhzProtocolDecoderHondaRollback* instance, const uint8_t* frame) {
+static void
+    honda_rollback_set_frame(SubGhzProtocolDecoderHondaRollback* instance, const uint8_t* frame) {
     memcpy(instance->frame, frame, HONDA_ROLLBACK_BYTES);
     instance->have_frame = true;
     instance->press = false;
@@ -85,7 +86,8 @@ static void honda_rollback_set_frame(SubGhzProtocolDecoderHondaRollback* instanc
     instance->generic.cnt = 0;
 }
 
-static uint8_t honda_rollback_symbol(const SubGhzProtocolDecoderHondaRollback* instance, uint16_t index) {
+static uint8_t
+    honda_rollback_symbol(const SubGhzProtocolDecoderHondaRollback* instance, uint16_t index) {
     return (instance->symbols[index / 8U] >> (7U - (index % 8U))) & 1U;
 }
 
@@ -116,17 +118,19 @@ static bool honda_rollback_timing_valid(const HondaRollbackTiming* t, bool data)
     return t->te_q8 >= 38U * 256U && t->te_q8 <= 88U * 256U &&
            t->chips >= (data ? HONDA_ROLLBACK_PREAMBLE_MIN : 250U) &&
            t->chips <= (data ? HONDA_ROLLBACK_SYMBOLS - 2U * HONDA_ROLLBACK_BITS : 512U) &&
-           t->prefix <= 2000U &&
-           t->suffix >= 2U && t->suffix <= 2000U && t->flags <= (data ? 3U : 1U);
+           t->prefix <= 2000U && t->suffix >= 2U && t->suffix <= 2000U &&
+           t->flags <= (data ? 3U : 1U);
 }
 
-static bool honda_rollback_capture_add(SubGhzProtocolDecoderHondaRollback* instance, bool training) {
+static bool
+    honda_rollback_capture_add(SubGhzProtocolDecoderHondaRollback* instance, bool training) {
     HondaRollbackTiming timing = {0};
     uint32_t start, end_time = instance->clock;
     if(training) {
         if(!instance->short_run) return false;
         start = instance->train_start;
-        timing.te_q8 = (instance->train_elapsed * 256U + instance->short_run / 2U) / instance->short_run;
+        timing.te_q8 =
+            (instance->train_elapsed * 256U + instance->short_run / 2U) / instance->short_run;
         timing.chips = instance->short_run;
         timing.flags = instance->train_first_level ? 1U : 0U;
         timing.prefix = instance->raw_sync ? instance->raw[0] & 0x7FFFU : 0U;
@@ -155,15 +159,18 @@ static bool honda_rollback_capture_add(SubGhzProtocolDecoderHondaRollback* insta
         timing.flags = honda_rollback_symbol(instance, instance->preamble_start);
         if(instance->preamble_start) {
             const uint32_t skipped = (instance->preamble_start * timing.te_q8 + 128U) / 256U;
-            if(timing.prefix) timing.prefix += skipped;
-            else start += skipped;
+            if(timing.prefix)
+                timing.prefix += skipped;
+            else
+                start += skipped;
         }
         const bool inverted = honda_rollback_symbol(instance, instance->frame_start);
         timing.flags |= inverted ? 2U : 0U;
         if(instance->symbol_count - instance->frame_start == 2U * HONDA_ROLLBACK_BITS)
             timing.suffix -= (timing.te_q8 + 128U) / 256U;
     }
-    const unsigned phase = training ? (instance->capture_phase == 2U ? 2U : 0U) : instance->capture_phase;
+    const unsigned phase = training ? (instance->capture_phase == 2U ? 2U : 0U) :
+                                      instance->capture_phase;
     if(phase > 3U || !honda_rollback_timing_valid(&timing, !training)) return false;
     if(phase) {
         const uint32_t gap = start - instance->last_end;
@@ -175,7 +182,9 @@ static bool honda_rollback_capture_add(SubGhzProtocolDecoderHondaRollback* insta
     return true;
 }
 
-static void honda_rollback_capture_frame(SubGhzProtocolDecoderHondaRollback* instance, const uint8_t* frame) {
+static void honda_rollback_capture_frame(
+    SubGhzProtocolDecoderHondaRollback* instance,
+    const uint8_t* frame) {
     if(instance->capture_disabled) return;
     bool valid = false;
     if(instance->capture_phase == 1U && !(frame[3] & 2U)) {
@@ -196,11 +205,15 @@ static void honda_rollback_capture_frame(SubGhzProtocolDecoderHondaRollback* ins
 }
 
 static bool honda_rollback_decode_from(
-    SubGhzProtocolDecoderHondaRollback* instance, uint16_t start, uint16_t preamble_start, bool terminal_level) {
+    SubGhzProtocolDecoderHondaRollback* instance,
+    uint16_t start,
+    uint16_t preamble_start,
+    bool terminal_level) {
     // The boundary contributes at most one observed chip: either the final
     // Manchester half-bit, or the first constant-tone guard chip. No suffix.
     const uint16_t remaining = instance->symbol_count - start;
-    if(remaining < 2U * HONDA_ROLLBACK_BITS || remaining > 2U * HONDA_ROLLBACK_BITS + 1U) return false;
+    if(remaining < 2U * HONDA_ROLLBACK_BITS || remaining > 2U * HONDA_ROLLBACK_BITS + 1U)
+        return false;
     uint8_t frame[HONDA_ROLLBACK_BYTES] = {0};
     uint16_t bits = 0;
     for(uint16_t i = start; i + 1U < instance->symbol_count; i += 2U) {
@@ -233,7 +246,8 @@ static bool honda_rollback_decode_from(
     return true;
 }
 
-static bool honda_rollback_header_from(const SubGhzProtocolDecoderHondaRollback* instance, uint16_t start) {
+static bool
+    honda_rollback_header_from(const SubGhzProtocolDecoderHondaRollback* instance, uint16_t start) {
     if((uint32_t)instance->symbol_count < (uint32_t)start + 16U) return false;
     uint8_t header = 0;
     for(uint16_t i = start; i < start + 16U; i += 2U) {
@@ -244,7 +258,8 @@ static bool honda_rollback_header_from(const SubGhzProtocolDecoderHondaRollback*
     return header == 0x6CU || header == 0x93U;
 }
 
-static bool honda_rollback_try_decode(SubGhzProtocolDecoderHondaRollback* instance, bool terminal_level) {
+static bool
+    honda_rollback_try_decode(SubGhzProtocolDecoderHondaRollback* instance, bool terminal_level) {
     if(instance->overflow) return false;
     uint16_t run_start = 0;
     for(uint16_t i = 1; i < instance->symbol_count; i++) {
@@ -252,7 +267,8 @@ static bool honda_rollback_try_decode(SubGhzProtocolDecoderHondaRollback* instan
         if((uint32_t)i - run_start >= HONDA_ROLLBACK_PREAMBLE_MIN + 2U) {
             uint16_t cursor = i;
             while(cursor + 1U < instance->symbol_count &&
-                  honda_rollback_symbol(instance, cursor) == honda_rollback_symbol(instance, cursor + 1U)) {
+                  honda_rollback_symbol(instance, cursor) ==
+                      honda_rollback_symbol(instance, cursor + 1U)) {
                 cursor++;
             }
             // The preceding complete 01 pair is the leading zero of the
@@ -261,7 +277,8 @@ static bool honda_rollback_try_decode(SubGhzProtocolDecoderHondaRollback* instan
                 // Search through acquisition noise until a clean preamble and
                 // Honda header lock. Once locked, never salvage a later word
                 // from inside this malformed or overlong data window.
-                return honda_rollback_decode_from(instance, cursor - 2U, run_start, terminal_level);
+                return honda_rollback_decode_from(
+                    instance, cursor - 2U, run_start, terminal_level);
             }
         }
         run_start = i;
@@ -271,7 +288,8 @@ static bool honda_rollback_try_decode(SubGhzProtocolDecoderHondaRollback* instan
 
 static void* honda_rollback_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolDecoderHondaRollback* instance = calloc(1, sizeof(SubGhzProtocolDecoderHondaRollback));
+    SubGhzProtocolDecoderHondaRollback* instance =
+        calloc(1, sizeof(SubGhzProtocolDecoderHondaRollback));
     furi_check(instance);
     instance->base.protocol = &subghz_protocol_honda_rollback;
     instance->generic.protocol_name = SUBGHZ_PROTOCOL_HONDA_ROLLBACK_NAME;
@@ -320,11 +338,15 @@ static void honda_rollback_feed(void* context, bool level, uint32_t duration) {
                 instance->raw_sync = true;
             }
         }
-        if(duration < 2U || duration > 2000U) instance->raw_overflow = true;
+        if(duration < 2U || duration > 2000U)
+            instance->raw_overflow = true;
         else {
             if(instance->raw_count == HONDA_ROLLBACK_REPLAY_MAX) {
                 instance->raw_start += instance->raw[0] & 0x7FFFU;
-                memmove(instance->raw, instance->raw + 1U, (HONDA_ROLLBACK_REPLAY_MAX - 1U) * sizeof(uint16_t));
+                memmove(
+                    instance->raw,
+                    instance->raw + 1U,
+                    (HONDA_ROLLBACK_REPLAY_MAX - 1U) * sizeof(uint16_t));
                 instance->raw_count--;
                 instance->raw_sync = false;
             }
@@ -342,7 +364,8 @@ static void honda_rollback_feed(void* context, bool level, uint32_t duration) {
         instance->train_elapsed += duration;
         honda_rollback_add_symbol(instance, level);
     } else if(
-        duration >= HONDA_ROLLBACK_LONG - HONDA_ROLLBACK_DELTA && duration <= HONDA_ROLLBACK_LONG + HONDA_ROLLBACK_DELTA) {
+        duration >= HONDA_ROLLBACK_LONG - HONDA_ROLLBACK_DELTA &&
+        duration <= HONDA_ROLLBACK_LONG + HONDA_ROLLBACK_DELTA) {
         instance->short_run = 0;
         honda_rollback_add_symbol(instance, level);
         honda_rollback_add_symbol(instance, level);
@@ -353,11 +376,12 @@ static void honda_rollback_feed(void* context, bool level, uint32_t duration) {
         const bool decoded = terminal && honda_rollback_try_decode(instance, level);
         if(!decoded && !instance->capture_disabled && instance->short_run >= 250U) {
             instance->capture_phase = honda_rollback_capture_add(instance, true) ?
-                                          (instance->capture_phase == 2U ? 3U : 1U) : 0U;
+                                          (instance->capture_phase == 2U ? 3U : 1U) :
+                                          0U;
         }
         honda_rollback_window_reset(instance);
-        if(duration >= 189U && duration <= 2000U) instance->leading = duration | (level ? 0x8000U : 0U);
-
+        if(duration >= 189U && duration <= 2000U)
+            instance->leading = duration | (level ? 0x8000U : 0U);
     }
 }
 
@@ -386,23 +410,24 @@ static SubGhzProtocolStatus
        !flipper_format_write_hex(format, "Frame", instance->frame, HONDA_ROLLBACK_BYTES) ||
        !flipper_format_write_uint32(format, "Cnt", &cnt, 1) ||
        !flipper_format_write_string_cstr(
-           format,
-           "Field_Status",
-           "ID22/counter/CRC/start/RF bounds provisional")) {
+           format, "Field_Status", "ID22/counter/CRC/start/RF bounds provisional")) {
         return SubGhzProtocolStatusErrorParserOthers;
     }
     if(instance->press) {
         const uint32_t version = 2;
         const bool saved = flipper_format_write_hex(format, "Frame1", instance->first_frame, 17) &&
-                           flipper_format_write_hex(format, "Frame2", instance->frame, 17) && flipper_format_write_uint32(format, "Press_Version", &version, 1) &&
-                           flipper_format_write_uint32(format, "Timing", (const uint32_t*)instance->timing, 20U) &&
+                           flipper_format_write_hex(format, "Frame2", instance->frame, 17) &&
+                           flipper_format_write_uint32(format, "Press_Version", &version, 1) &&
+                           flipper_format_write_uint32(
+                               format, "Timing", (const uint32_t*)instance->timing, 20U) &&
                            flipper_format_write_uint32(format, "Gaps", instance->gaps, 3U);
         if(!saved) return SubGhzProtocolStatusErrorParserOthers;
     }
     return SubGhzProtocolStatusOk;
 }
 
-static bool honda_rollback_read_hex(FlipperFormat* format, const char* name, uint8_t* data, uint16_t size) {
+static bool
+    honda_rollback_read_hex(FlipperFormat* format, const char* name, uint8_t* data, uint16_t size) {
     uint32_t count = 0;
     flipper_format_rewind(format);
     if(!flipper_format_get_value_count(format, name, &count) || count != size) return false;
@@ -428,7 +453,8 @@ static SubGhzProtocolStatus honda_rollback_deserialize(void* context, FlipperFor
     uint8_t frame[HONDA_ROLLBACK_BYTES];
     uint8_t key[8];
     if(!honda_rollback_read_hex(format, "Frame", frame, sizeof(frame)) ||
-       !honda_rollback_read_hex(format, "Key", key, sizeof(key)) || memcmp(key, frame, sizeof(key))) {
+       !honda_rollback_read_hex(format, "Key", key, sizeof(key)) ||
+       memcmp(key, frame, sizeof(key))) {
         return SubGhzProtocolStatusErrorParserKey;
     }
     if(bits == 135U) {
@@ -476,7 +502,8 @@ static SubGhzProtocolStatus honda_rollback_deserialize(void* context, FlipperFor
         if(!honda_rollback_read_hex(format, "Frame1", first_frame, 17) ||
            !honda_rollback_read_hex(format, "Frame2", second_frame, 17) ||
            !honda_rollback_valid(first_frame) || !honda_rollback_pair(first_frame, frame) ||
-           memcmp(second_frame, frame, 17)) return SubGhzProtocolStatusErrorParserKey;
+           memcmp(second_frame, frame, 17))
+            return SubGhzProtocolStatusErrorParserKey;
     } else if(have_version && version != 1U) {
         return SubGhzProtocolStatusErrorParserOthers;
     }
@@ -525,10 +552,14 @@ static void honda_rollback_get_string(void* context, FuriString* output) {
         "Sn:%08lX Cnt:%04X\r\n"
         "Btn:%02X [%s] CRC8:OK\r\n"
         "Pair:%s Var:%s Unk:%u\r\n",
-        (unsigned long)fields.static_data, fields.counter_candidate,
-        frame[8], command,
+        (unsigned long)fields.static_data,
+        fields.counter_candidate,
+        frame[8],
+        command,
         instance->press ? "OK" : "incomplete",
-        instance->press ? "0>1" : ((fields.flags >> 1U) & 1U) ? "1" : "0",
+        instance->press             ? "0>1" :
+        ((fields.flags >> 1U) & 1U) ? "1" :
+                                      "0",
         fields.flags & 1U);
 }
 
@@ -560,7 +591,8 @@ SUBGHZ_ASSERT_ENCODER_COMMON_LAYOUT(SubGhzProtocolEncoderHondaRollback);
 
 static void* honda_rollback_encoder_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolEncoderHondaRollback* instance = calloc(1, sizeof(SubGhzProtocolEncoderHondaRollback));
+    SubGhzProtocolEncoderHondaRollback* instance =
+        calloc(1, sizeof(SubGhzProtocolEncoderHondaRollback));
     furi_check(instance);
     instance->base.protocol = &subghz_protocol_honda_rollback;
     return instance;
@@ -581,7 +613,8 @@ static void honda_rollback_encoder_stop(void* context) {
 
 static uint32_t honda_rollback_te_sum(const HondaRollbackTiming* timing) {
     uint32_t te = 0;
-    for(unsigned i = 0; i < 4U; i++) te += timing[i].te_q8;
+    for(unsigned i = 0; i < 4U; i++)
+        te += timing[i].te_q8;
     return te;
 }
 
@@ -630,21 +663,26 @@ static bool honda_rollback_store_decoder(
     instance->sequence = false;
     instance->header_word = presses;
     const uint32_t te = honda_rollback_te_sum(press->timing);
-    for(unsigned i = 0; i < 4U; i++) instance->header_gaps[i] = honda_rollback_c8_gap(te, i);
+    for(unsigned i = 0; i < 4U; i++)
+        instance->header_gaps[i] = honda_rollback_c8_gap(te, i);
     if(presses == 1U) return true;
     for(unsigned i = 0; i < 4U; i++)
         if(!honda_rollback_gap_ok(instance->header_gaps[i])) return false;
     return true;
 }
 
-static void honda_rollback_emit(SubGhzProtocolEncoderHondaRollback* instance, bool level, uint32_t duration) {
+static void honda_rollback_emit(
+    SubGhzProtocolEncoderHondaRollback* instance,
+    bool level,
+    uint32_t duration) {
     if(!duration || instance->overflow) return;
     SubGhzProtocolBlockEncoder* encoder = &instance->encoder;
     if(encoder->size_upload > 1U) {
         LevelDuration* previous = &encoder->upload[encoder->size_upload - 1U];
         if(!level_duration_is_reset(*previous) && !level_duration_is_wait(*previous) &&
            level_duration_get_level(*previous) == level) {
-            *previous = level_duration_make(level, level_duration_get_duration(*previous) + duration);
+            *previous =
+                level_duration_make(level, level_duration_get_duration(*previous) + duration);
             return;
         }
     }
@@ -663,19 +701,20 @@ static void honda_rollback_write_header(SubGhzProtocolEncoderHondaRollback* inst
         instance->overflow = true;
         return;
     }
-    encoder->upload[encoder->size_upload++] = (LevelDuration){
-        .level = LEVEL_DURATION_WAIT, .duration = SUBGHZ_CAPTURED_PRESS_MARKER};
+    encoder->upload[encoder->size_upload++] =
+        (LevelDuration){.level = LEVEL_DURATION_WAIT, .duration = SUBGHZ_CAPTURED_PRESS_MARKER};
     if(!multi) return;
-    encoder->upload[encoder->size_upload++] = (LevelDuration){
-        .level = LEVEL_DURATION_WAIT, .duration = instance->header_word};
+    encoder->upload[encoder->size_upload++] =
+        (LevelDuration){.level = LEVEL_DURATION_WAIT, .duration = instance->header_word};
     for(unsigned i = 0; i < 4U; i++) {
-        encoder->upload[encoder->size_upload++] = (LevelDuration){
-            .level = LEVEL_DURATION_WAIT, .duration = instance->header_gaps[i]};
+        encoder->upload[encoder->size_upload++] =
+            (LevelDuration){.level = LEVEL_DURATION_WAIT, .duration = instance->header_gaps[i]};
     }
 }
 
 static bool honda_rollback_append_bursts(
-    SubGhzProtocolEncoderHondaRollback* instance, const HondaRollbackStoredPress* press) {
+    SubGhzProtocolEncoderHondaRollback* instance,
+    const HondaRollbackStoredPress* press) {
     SubGhzProtocolBlockEncoder* encoder = &instance->encoder;
     const size_t begin = encoder->size_upload;
     for(unsigned burst = 0; burst < 4U; burst++) {
@@ -693,19 +732,20 @@ static bool honda_rollback_append_bursts(
         uint32_t fraction = 128U;
         for(unsigned chip = 0; chip < t->chips + (data ? 272U : 0U); chip++) {
             bool level;
-            if(chip < t->chips) level = (t->flags & 1U) ^ (chip & 1U);
+            if(chip < t->chips)
+                level = (t->flags & 1U) ^ (chip & 1U);
             else {
                 const unsigned bit = (chip - t->chips) / 2U;
                 const uint8_t* frame = burst == 1U ? press->first_frame : press->frame;
-                level = ((frame[bit / 8U] >> (7U - bit % 8U)) & 1U) ^
-                        ((chip - t->chips) & 1U) ^ ((t->flags >> 1U) & 1U);
+                level = ((frame[bit / 8U] >> (7U - bit % 8U)) & 1U) ^ ((chip - t->chips) & 1U) ^
+                        ((t->flags >> 1U) & 1U);
             }
             fraction += t->te_q8;
             honda_rollback_emit(instance, level, fraction >> 8U);
             fraction &= 255U;
         }
         const bool end_level = data ? !((t->flags >> 1U) & 1U) :
-                                     ((t->flags & 1U) ^ (t->chips & 1U));
+                                      ((t->flags & 1U) ^ (t->chips & 1U));
         honda_rollback_emit(instance, end_level, t->suffix);
     }
     if(instance->overflow) return false;
@@ -742,7 +782,10 @@ static bool honda_rollback_load_upload(SubGhzProtocolEncoderHondaRollback* insta
 }
 
 bool honda_rollback_sequence_reload(
-    void* context, uint8_t index, const LevelDuration** data, size_t* count) {
+    void* context,
+    uint8_t index,
+    const LevelDuration** data,
+    size_t* count) {
     furi_check(context);
     furi_check(data);
     furi_check(count);
@@ -759,7 +802,9 @@ bool honda_rollback_sequence_reload(
     return true;
 }
 
-static int honda_rollback_take_sequence(FlipperFormat* format, SubGhzProtocolEncoderHondaRollback* instance) {
+static int honda_rollback_take_sequence(
+    FlipperFormat* format,
+    SubGhzProtocolEncoderHondaRollback* instance) {
     uint32_t fields = 0, presses = 0;
     flipper_format_rewind(format);
     if(!flipper_format_get_value_count(format, "Seq_Count", &fields)) return 0;
@@ -775,20 +820,25 @@ static int honda_rollback_take_sequence(FlipperFormat* format, SubGhzProtocolEnc
     flipper_format_rewind(format);
     ok = flipper_format_get_value_count(format, "Seq_Frame1", &count) && count == 17U * presses;
     flipper_format_rewind(format);
-    ok = ok && flipper_format_read_hex(format, "Seq_Frame1", image->frame1, (uint16_t)(17U * presses));
+    ok = ok &&
+         flipper_format_read_hex(format, "Seq_Frame1", image->frame1, (uint16_t)(17U * presses));
     flipper_format_rewind(format);
-    ok = ok && flipper_format_get_value_count(format, "Seq_Frame2", &count) && count == 17U * presses;
-    flipper_format_rewind(format);
-    ok = ok && flipper_format_read_hex(format, "Seq_Frame2", image->frame2, (uint16_t)(17U * presses));
-    flipper_format_rewind(format);
-    ok = ok && flipper_format_get_value_count(format, "Seq_Timing", &count) && count == 20U * presses;
+    ok = ok && flipper_format_get_value_count(format, "Seq_Frame2", &count) &&
+         count == 17U * presses;
     flipper_format_rewind(format);
     ok = ok &&
-         flipper_format_read_uint32(format, "Seq_Timing", image->timing, (uint16_t)(20U * presses));
+         flipper_format_read_hex(format, "Seq_Frame2", image->frame2, (uint16_t)(17U * presses));
+    flipper_format_rewind(format);
+    ok = ok && flipper_format_get_value_count(format, "Seq_Timing", &count) &&
+         count == 20U * presses;
+    flipper_format_rewind(format);
+    ok = ok && flipper_format_read_uint32(
+                   format, "Seq_Timing", image->timing, (uint16_t)(20U * presses));
     flipper_format_rewind(format);
     ok = ok && flipper_format_get_value_count(format, "Seq_Gaps", &count) && count == 3U * presses;
     flipper_format_rewind(format);
-    ok = ok && flipper_format_read_uint32(format, "Seq_Gaps", image->gaps, (uint16_t)(3U * presses));
+    ok = ok &&
+         flipper_format_read_uint32(format, "Seq_Gaps", image->gaps, (uint16_t)(3U * presses));
     if(ok) {
         for(uint32_t i = 0; i < presses; i++) {
             HondaRollbackStoredPress* press = &instance->stored[i];
@@ -824,7 +874,8 @@ static int honda_rollback_take_sequence(FlipperFormat* format, SubGhzProtocolEnc
     return 1;
 }
 
-static SubGhzProtocolStatus honda_rollback_encoder_deserialize(void* context, FlipperFormat* format) {
+static SubGhzProtocolStatus
+    honda_rollback_encoder_deserialize(void* context, FlipperFormat* format) {
     furi_check(context);
     SubGhzProtocolEncoderHondaRollback* instance = context;
     instance->encoder.is_running = false;
@@ -853,7 +904,8 @@ static SubGhzProtocolStatus honda_rollback_encoder_deserialize(void* context, Fl
         flipper_format_rewind(format);
         if(flipper_format_get_value_count(format, "Press_Count", &count)) {
             flipper_format_rewind(format);
-            if(count != 1U || !flipper_format_read_uint32(format, "Press_Count", &presses, 1)) presses = 0;
+            if(count != 1U || !flipper_format_read_uint32(format, "Press_Count", &presses, 1))
+                presses = 0;
         }
         if(decoder->press) {
             const int seq = honda_rollback_take_sequence(format, instance);
@@ -866,7 +918,8 @@ static SubGhzProtocolStatus honda_rollback_encoder_deserialize(void* context, Fl
                 honda_rollback_store_decoder(instance, decoder, presses)) {
                 loaded = honda_rollback_load_upload(instance);
             }
-            if(loaded) status = SubGhzProtocolStatusOk;
+            if(loaded)
+                status = SubGhzProtocolStatusOk;
             else {
                 instance->sequence = false;
                 instance->stored_count = 0;

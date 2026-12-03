@@ -300,8 +300,7 @@ static void subghz_scene_receiver_present_pending(SubGhz* subghz) {
     while(subghz->rx_presented < count) {
         const uint16_t idx = subghz->rx_presented;
 
-        subghz_view_receiver_add_item_to_menu(
-            subghz->subghz_receiver, history, idx, "");
+        subghz_view_receiver_add_item_to_menu(subghz->subghz_receiver, history, idx, "");
 
         subghz->rx_presented++;
     }
@@ -388,7 +387,6 @@ void subghz_scene_receiver_on_enter(void* context) {
     subghz_txrx_activity_prepare(subghz->txrx, false);
     SubGhzHistory* history = subghz->history;
 
-
     if(subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateIDLE) {
         if(subghz->gps) subghz_gps_reset_rx_session(subghz->gps);
         subghz_txrx_set_preset_internal(
@@ -415,8 +413,7 @@ void subghz_scene_receiver_on_enter(void* context) {
     subghz_history_compact(history);
     const uint16_t history_count = subghz_history_get_item(history);
     const bool list_in_sync =
-        history_count > 0 && subghz->rx_list_owner == 1 &&
-        subghz->rx_presented == history_count &&
+        history_count > 0 && subghz->rx_list_owner == 1 && subghz->rx_presented == history_count &&
         subghz_view_receiver_get_item_count(subghz->subghz_receiver) == history_count;
     if(list_in_sync) {
         subghz_view_receiver_exit_keep_items(subghz->subghz_receiver);
@@ -425,8 +422,7 @@ void subghz_scene_receiver_on_enter(void* context) {
     }
     subghz->rx_list_owner = 1;
     for(uint16_t i = 0; !list_in_sync && i < history_count; i++) {
-        subghz_view_receiver_add_item_to_menu(
-            subghz->subghz_receiver, history, i, "");
+        subghz_view_receiver_add_item_to_menu(subghz->subghz_receiver, history, i, "");
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateAddKey);
     }
 

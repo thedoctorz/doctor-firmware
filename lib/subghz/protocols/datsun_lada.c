@@ -169,7 +169,6 @@ static bool datsun_lada_long_width(uint32_t width) {
 
 static bool
     datsun_lada_receive(SubGhzProtocolDecoderDatsunLada* instance, bool level, uint32_t duration) {
-
     if(duration < 50) {
         instance->glue = true;
         return false;

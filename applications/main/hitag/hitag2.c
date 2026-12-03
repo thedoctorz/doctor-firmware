@@ -51,7 +51,6 @@ Ht2CmdType hitag2_classify_cmd(uint8_t size, uint32_t bits0) {
     return Ht2CmdNone;
 }
 
-
 // Hitag2 password-mode read (reader perspective):
 // Hitag2 session (reader perspective):
 //   reader: START_AUTH (0b11000, 5 bits)   ->  tag: 32-bit UID (page 0)
@@ -65,8 +64,8 @@ Ht2CmdType hitag2_classify_cmd(uint8_t size, uint32_t bits0) {
 
 // Number of leading '1' sync bits in a Hitag2 tag reply, and total expected
 // bits per reply (preamble + 32 data). Best-effort; tune against hardware.
-#define HITAG2_STARTBITS 5
-#define HITAG2_REPLY_BITS (HITAG2_STARTBITS + 32)
+#define HITAG2_STARTBITS      5
+#define HITAG2_REPLY_BITS     (HITAG2_STARTBITS + 32)
 #define HITAG2_READ_THRESHOLD 1
 
 int32_t hitag2_worker_read_thread(void* thread_context) {
@@ -254,7 +253,11 @@ int32_t hitag2_worker_read_thread(void* thread_context) {
                     //bits<37 = truncated/missed-edge (analog coupling); tgt = page being READ.
                     if(bits > 0) {
                         FURI_LOG_D(
-                            TAG, "rx b=%u v=%08lX tgt=%u", bits, (unsigned long)memBlock[0], target);
+                            TAG,
+                            "rx b=%u v=%08lX tgt=%u",
+                            bits,
+                            (unsigned long)memBlock[0],
+                            target);
                     }
                     //publish the accumulated page state to the dict (propagates UID/config,
                     //which are committed to pageData in the confirmation logic below)
@@ -299,10 +302,11 @@ int32_t hitag2_worker_read_thread(void* thread_context) {
                                     worker->tag->pageKnown[0] = 1;
                                     //start reading the remaining pages
                                     target = 1;
-                                    backupCMD->CMDvalue[read_tx0_idx] =
-                                        0xC0 | (target << 3) | ((target ^ 7) >> 2);
+                                    backupCMD->CMDvalue[read_tx0_idx] = 0xC0 | (target << 3) |
+                                                                        ((target ^ 7) >> 2);
                                     backupCMD->CMDvalue[read_tail_idx] = (target ^ 7) & 0b11;
-                                    settle = 3; //prev_val guard covers stale replies; 8 was overkill
+                                    settle =
+                                        3; //prev_val guard covers stale replies; 8 was overkill
                                     prev_val = config_val;
                                     cand_val = 0;
                                     cand_cnt = 0;
@@ -362,10 +366,11 @@ int32_t hitag2_worker_read_thread(void* thread_context) {
                                         if(!worker->tag->pageKnown[next]) break;
                                     }
                                     target = next;
-                                    backupCMD->CMDvalue[read_tx0_idx] =
-                                        0xC0 | (target << 3) | ((target ^ 7) >> 2);
+                                    backupCMD->CMDvalue[read_tx0_idx] = 0xC0 | (target << 3) |
+                                                                        ((target ^ 7) >> 2);
                                     backupCMD->CMDvalue[read_tail_idx] = (target ^ 7) & 0b11;
-                                    settle = 3; //prev_val guard covers stale replies; 8 was overkill
+                                    settle =
+                                        3; //prev_val guard covers stale replies; 8 was overkill
                                     prev_val = val;
                                     cand_val = 0;
                                     cand_cnt = 0;

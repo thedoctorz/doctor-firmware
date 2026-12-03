@@ -119,4 +119,7 @@ static const NfcProtocolVtable nfc_protocol_vtable_iso14443_4b = {
     .listener = NULL,
 };
 
-NFC_PROTOCOL_SUPPORT_PLUGIN_EX(iso14443_4b, NfcProtocolIso14443_4b, &nfc_protocol_vtable_iso14443_4b);
+NFC_PROTOCOL_SUPPORT_PLUGIN_EX(
+    iso14443_4b,
+    NfcProtocolIso14443_4b,
+    &nfc_protocol_vtable_iso14443_4b);

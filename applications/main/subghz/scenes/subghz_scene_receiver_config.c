@@ -106,7 +106,8 @@ static void
 static void subghz_scene_receiver_config_set_bin_raw(VariableItem* item) {
     SubGhz* subghz = variable_item_get_context(item);
     const uint8_t index = variable_item_get_current_value_index(item);
-    if(index) SET_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW);
+    if(index)
+        SET_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW);
     else
         CLEAR_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW);
     subghz->last_settings->filter = subghz->filter;

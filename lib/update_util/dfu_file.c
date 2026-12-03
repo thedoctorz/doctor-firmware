@@ -89,8 +89,7 @@ bool dfu_file_validate_targets(
             ImageElementHeader element;
             if(storage_file_read(dfuf, &element, sizeof(element)) != sizeof(element) ||
                !element.dwElementSize || element.dwElementAddress % page_size ||
-               element.dwElementAddress < min_address ||
-               element.dwElementAddress >= end_address ||
+               element.dwElementAddress < min_address || element.dwElementAddress >= end_address ||
                element.dwElementSize > end_address - element.dwElementAddress ||
                (uint64_t)storage_file_tell(dfuf) + element.dwElementSize > image_end ||
                !storage_file_seek(dfuf, element.dwElementSize, false)) {
@@ -112,15 +111,15 @@ static DfuUpdateBlockResult dfu_file_perform_task_for_update_pages(
     task->progress_cb(0, task->context);
     const size_t FLASH_PAGE_SIZE = furi_hal_flash_get_page_size();
     const size_t FLASH_PAGE_ALIGNMENT_MASK = FLASH_PAGE_SIZE - 1;
-    if((header->dwElementAddress & FLASH_PAGE_ALIGNMENT_MASK) != 0 ||
-       !header->dwElementSize ||
+    if((header->dwElementAddress & FLASH_PAGE_ALIGNMENT_MASK) != 0 || !header->dwElementSize ||
        header->dwElementSize - 1 > UINT32_MAX - header->dwElementAddress) {
         /* start address is not aligned by page boundary -- we don't support that. Yet. */
         return UpdateBlockResult_Failed;
     }
 
-    if(task->address_cb && (!task->address_cb(header->dwElementAddress) ||
-                            !task->address_cb(header->dwElementAddress + header->dwElementSize - 1))) {
+    if(task->address_cb &&
+       (!task->address_cb(header->dwElementAddress) ||
+        !task->address_cb(header->dwElementAddress + header->dwElementSize - 1))) {
         return UpdateBlockResult_Failed;
     }
 

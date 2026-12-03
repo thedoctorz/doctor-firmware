@@ -16,7 +16,6 @@ static const char* const protocol_toggle_text[PROTOCOL_TOGGLE_COUNT] = {
     "ON",
 };
 
-
 static const SubGhzProtocol** subghz_scene_receiver_protocols_rows = NULL;
 static size_t subghz_scene_receiver_protocols_row_count = 0;
 
@@ -103,7 +102,11 @@ void subghz_scene_receiver_protocols_on_enter(void* context) {
         if(!subghz_txrx_protocol_is_toggleable(protocol)) continue;
 
         VariableItem* item = variable_item_list_add(
-            list, protocol->name, PROTOCOL_TOGGLE_COUNT, subghz_scene_receiver_protocols_set, subghz);
+            list,
+            protocol->name,
+            PROTOCOL_TOGGLE_COUNT,
+            subghz_scene_receiver_protocols_set,
+            subghz);
         subghz_scene_receiver_protocols_show(
             item, subghz_txrx_is_protocol_enabled(subghz->txrx, protocol->name));
 

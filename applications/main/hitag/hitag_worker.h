@@ -22,13 +22,13 @@
 
 #include <dolphin/dolphin.h>
 
-#define HITAG_BLOCKS 16
+#define HITAG_BLOCKS     16
 #define HITAG_BLOCKPAGES 4
-#define HITAG_PAGES 64
-#define HITAG_PAGEBYTES 4
+#define HITAG_PAGES      64
+#define HITAG_PAGEBYTES  4
 
 // max reader commands captured per sniff/emulate session (for the full-transaction log)
-#define HITAG_SNIFF_LOG_MAX 256
+#define HITAG_SNIFF_LOG_MAX   256
 // max carrier-in cells captured of the real tag reply after a START_AUTH (sniff scope)
 #define HITAG_SNIFF_SCOPE_MAX 160
 // max Hitag2 crypto nR/aR nonce pairs captured per sniff (fed to the PC cracker)
@@ -105,9 +105,7 @@ uint16_t hitag_worker_get_sniff_count(HitagWorker* worker);
  * @param cells out: per-cell durations in us
  * @return number of cells captured (<= HITAG_SNIFF_SCOPE_MAX)
  */
-uint8_t hitag_worker_get_sniff_scope(
-    HitagWorker* worker,
-    uint16_t cells[HITAG_SNIFF_SCOPE_MAX]);
+uint8_t hitag_worker_get_sniff_scope(HitagWorker* worker, uint16_t cells[HITAG_SNIFF_SCOPE_MAX]);
 
 /**
  * @brief Copy out the Hitag2 crypto nR/aR nonce pairs captured during a nonce sniff.

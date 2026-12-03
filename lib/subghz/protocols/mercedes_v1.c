@@ -137,8 +137,8 @@ static void mercedes_v1_set_bit(uint64_t* hi, uint64_t* lo, uint8_t i, bool valu
 static uint16_t mercedes_v1_bits(uint64_t hi, uint64_t lo, uint8_t start, uint8_t len) {
     uint16_t value = 0;
     for(uint8_t i = 0; i < len; i++) {
-        value =
-            (uint16_t)((value << 1) | (mercedes_v1_get_bit(hi, lo, (uint8_t)(start + i)) ? 1U : 0U));
+        value = (uint16_t)((value << 1) |
+                           (mercedes_v1_get_bit(hi, lo, (uint8_t)(start + i)) ? 1U : 0U));
     }
     return value;
 }
@@ -270,7 +270,8 @@ static size_t mercedes_v1_emit_burst(
         i = mercedes_v1_emit_bit(up, i, cap, true);
     }
     for(uint8_t bit = 0; bit < MERCEDES_V1_PAYLOAD_BITS; bit++) {
-        i = mercedes_v1_emit_bit(up, i, cap, mercedes_v1_air_bit(generic->data, generic->data_2, bit));
+        i = mercedes_v1_emit_bit(
+            up, i, cap, mercedes_v1_air_bit(generic->data, generic->data_2, bit));
     }
     return i;
 }
@@ -395,7 +396,7 @@ static void mercedes_v1_resync_rejected_frame(SubGhzProtocolDecoderMercedesV1* i
     if(run >= MERCEDES_V1_PREAMBLE_MIN) {
         instance->preamble_count = run;
         instance->decoder.parser_step = last ? MercedesV1DecoderStepPreambleHigh :
-                                              MercedesV1DecoderStepPreambleLow;
+                                               MercedesV1DecoderStepPreambleLow;
     }
 }
 

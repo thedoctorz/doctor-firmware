@@ -25,7 +25,8 @@ bool csc_parse(const NfcDevice* device, FuriString* parsed_data) {
     bool parsed = false;
 
     do {
-        if(data->type != MfClassicType1k && data->type != MfClassicType1kEv1) break; // Check card type
+        if(data->type != MfClassicType1k && data->type != MfClassicType1kEv1)
+            break; // Check card type
 
         // Verify memory format (checksum is later)
         const uint8_t refill_block_num = 2;

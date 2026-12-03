@@ -3,7 +3,9 @@
 
 #include "iso15693_3_plugin_api_table_i.h"
 
-static_assert(!has_hash_collisions(iso15693_3_plugin_api_table), "Detected API method hash collision!");
+static_assert(
+    !has_hash_collisions(iso15693_3_plugin_api_table),
+    "Detected API method hash collision!");
 
 constexpr HashtableApiInterface iso15693_3_plugin_api_interface{
     {

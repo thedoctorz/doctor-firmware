@@ -9,7 +9,6 @@
 
 #define TAG "GEN2_I"
 
-
 Gen2PollerError gen2_poller_process_iso3_error(Iso14443_3aError error) {
     Gen2PollerError ret = Gen2PollerErrorNone;
 

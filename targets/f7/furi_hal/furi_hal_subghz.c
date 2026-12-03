@@ -1182,29 +1182,40 @@ static void furi_hal_subghz_press_off(void) {
     furi_hal_subghz_idle();
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_subghz);
     cc1101_strobe(&furi_hal_spi_bus_handle_subghz, CC1101_STROBE_SFSTXON);
-    furi_check(cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateFSTXON, 10000));
+    furi_check(
+        cc1101_wait_status_state(&furi_hal_spi_bus_handle_subghz, CC1101StateFSTXON, 10000));
     furi_hal_spi_release(&furi_hal_spi_bus_handle_subghz);
 }
 
-static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, void* context, uint32_t deadline);
+static bool furi_hal_subghz_dma_start(
+    FuriHalSubGhzAsyncTxCallback callback,
+    void* context,
+    uint32_t deadline);
 static bool furi_hal_subghz_dma_complete(void);
 static void furi_hal_subghz_dma_stop(void);
 
 bool furi_hal_subghz_start_async_tx(FuriHalSubGhzAsyncTxCallback callback, void* context) {
     if(furi_hal_subghz.regulation != SubGhzRegulationTxRx) return false;
-    if(subghz_captured_press_start(callback, context, furi_hal_subghz_dma_start,
-        furi_hal_subghz_dma_complete, furi_hal_subghz_dma_stop, furi_hal_subghz_press_off)) return true;
+    if(subghz_captured_press_start(
+           callback,
+           context,
+           furi_hal_subghz_dma_start,
+           furi_hal_subghz_dma_complete,
+           furi_hal_subghz_dma_stop,
+           furi_hal_subghz_press_off))
+        return true;
     return furi_hal_subghz_dma_start(callback, context, 0);
 }
 
-static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, void* context, uint32_t deadline) {
+static bool furi_hal_subghz_dma_start(
+    FuriHalSubGhzAsyncTxCallback callback,
+    void* context,
+    uint32_t deadline) {
     furi_check(furi_hal_subghz.state == SubGhzStateIdle);
     furi_check(callback);
 
     //If transmission is prohibited by regional settings
     if(furi_hal_subghz.regulation != SubGhzRegulationTxRx) return false;
-
-
 
     furi_hal_subghz_async_tx.callback = callback;
     furi_hal_subghz_async_tx.callback_context = context;
@@ -1214,8 +1225,9 @@ static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, voi
     furi_hal_subghz_async_tx.duty_low = 0;
     furi_hal_subghz_async_tx.duty_high = 0;
 
-    if(!furi_hal_subghz_async_tx.buffer) furi_hal_subghz_async_tx.buffer =
-        malloc(FURI_HAL_SUBGHZ_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
+    if(!furi_hal_subghz_async_tx.buffer)
+        furi_hal_subghz_async_tx.buffer =
+            malloc(FURI_HAL_SUBGHZ_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t));
 
     // Here we use TIM2_CH2 (Timer 2 Channel 2) to generate HI/LOW signals for C1101 with current durations.
     // DMA update/rewrite TIM2 settings (ARR) with new duration each time TIM2 completes.
@@ -1275,7 +1287,9 @@ static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, voi
     TIM_OC_InitStruct.CompareValue = 0; // Counter value to generate events and TOGGLE output
 
     TIM_OC_InitStruct.OCPolarity = subghz_captured_press_active() &&
-        !subghz_captured_press_inverted() ? LL_TIM_OCPOLARITY_LOW : LL_TIM_OCPOLARITY_HIGH; // Initial CH2 state - HIGH level
+                                           !subghz_captured_press_inverted() ?
+                                       LL_TIM_OCPOLARITY_LOW :
+                                       LL_TIM_OCPOLARITY_HIGH; // Initial CH2 state - HIGH level
     LL_TIM_OC_Init(TIM2, LL_TIM_CHANNEL_CH2, &TIM_OC_InitStruct); // Apply settings to CH2
     LL_TIM_OC_DisableFast(TIM2, LL_TIM_CHANNEL_CH2);
     LL_TIM_DisableMasterSlaveMode(TIM2);
@@ -1319,7 +1333,9 @@ static bool furi_hal_subghz_dma_start(FuriHalSubGhzAsyncTxCallback callback, voi
     furi_hal_gpio_write(&FURI_HAL_SUBGHZ_TX_GPIO, true);
 #endif
     if(subghz_captured_press_active()) LL_TIM_GenerateEvent_UPDATE(TIM2);
-    if(deadline) while((int32_t)(DWT->CYCCNT - deadline) < 0) { }
+    if(deadline)
+        while((int32_t)(DWT->CYCCNT - deadline) < 0) {
+        }
     furi_hal_subghz_tx();
 
     LL_TIM_SetCounter(TIM2, 0); // Reset TIM2

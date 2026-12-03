@@ -131,9 +131,7 @@ void subghz_scene_read_raw_on_enter(void* context) {
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdReadRAW);
 }
 
-static bool subghz_scene_read_raw_finish(
-    SubGhz* subghz,
-    SubGhzProtocolDecoderRAW* decoder_raw) {
+static bool subghz_scene_read_raw_finish(SubGhz* subghz, SubGhzProtocolDecoderRAW* decoder_raw) {
     if(!subghz_protocol_raw_recording_finish(decoder_raw)) {
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateIDLE);
         furi_string_set(subghz->error_str, "RAW recording incomplete.\nSD write failed.");
@@ -158,8 +156,7 @@ bool subghz_scene_read_raw_on_event(void* context, SceneManagerEvent event) {
             subghz->state_notifications = SubGhzNotificationStateIDLE;
             capture_gap = subghz_protocol_raw_recording_has_gap(decoder_raw);
             if(!subghz_scene_read_raw_finish(subghz, decoder_raw)) return true;
-            if(capture_gap)
-                notification_message(subghz->notifications, &sequence_error);
+            if(capture_gap) notification_message(subghz->notifications, &sequence_error);
             //needed save?
             if((subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateAddKey) ||
                (subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateBack)) {

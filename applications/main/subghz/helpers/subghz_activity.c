@@ -63,9 +63,8 @@ void subghz_activity_advance(SubGhzActivityStream* stream, uint32_t now) {
         stream->history.columns[stream->history.next] = (SubGhzActivityColumn){
             .peak_attenuation = (uint8_t)-stream->pending.peak,
             // The lowest background bin is -256 half-dB, below the graph floor of -240.
-            .background_attenuation = stream->pending.background < -240 ?
-                                          240 :
-                                          (uint8_t)-stream->pending.background,
+            .background_attenuation =
+                stream->pending.background < -240 ? 240 : (uint8_t)-stream->pending.background,
             .flags = flags,
         };
         stream->previous_context = stream->pending.context;

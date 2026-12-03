@@ -17,16 +17,16 @@
 /* Garcia et al. VW-1 (USENIX Security 2016 §3.2): no secret key — UID + 24-bit LFSR
  * from one capture is enough for the next press. Port of KAT src/protocols/vw_1.rs. */
 
-#define VW_1_UNIT           500U
-#define VW_1_FRAME_BITS     60U
-#define VW_1_POLY           0x1000087UL
-#define VW_1_STEP_TICKS     23U
-#define VW_1_UNLOCK         1U
-#define VW_1_LOCK           2U
-#define VW_1_COPIES         3U
-#define VW_1_COPY_GAP_US    10000U
-#define VW_1_GAP_MIN_US     2500U
-#define VW_1_END_GAP_US     100000U
+#define VW_1_UNIT            500U
+#define VW_1_FRAME_BITS      60U
+#define VW_1_POLY            0x1000087UL
+#define VW_1_STEP_TICKS      23U
+#define VW_1_UNLOCK          1U
+#define VW_1_LOCK            2U
+#define VW_1_COPIES          3U
+#define VW_1_COPY_GAP_US     10000U
+#define VW_1_GAP_MIN_US      2500U
+#define VW_1_END_GAP_US      100000U
 #define VW_1_UPLOAD_CAPACITY 400U
 
 static const SubGhzBlockConst subghz_protocol_vw_1_const = {
@@ -196,12 +196,7 @@ static void vw_1_encoder_apply_state(uint32_t* state) {
     }
 }
 
-static size_t vw_1_emit(
-    LevelDuration* up,
-    size_t index,
-    size_t cap,
-    bool level,
-    uint32_t us) {
+static size_t vw_1_emit(LevelDuration* up, size_t index, size_t cap, bool level, uint32_t us) {
     if(index < cap) {
         up[index++] = level_duration_make(level, us);
     }
@@ -366,8 +361,8 @@ SUBGHZ_EXTERNAL_ENCODER(vw_1)(void* context, FlipperFormat* flipper_format) {
 
 void* subghz_protocol_decoder_vw_1_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolDecoderVw1* instance =
-        subghz_protocol_decoder_common_alloc(sizeof(SubGhzProtocolDecoderVw1), &subghz_protocol_vw_1);
+    SubGhzProtocolDecoderVw1* instance = subghz_protocol_decoder_common_alloc(
+        sizeof(SubGhzProtocolDecoderVw1), &subghz_protocol_vw_1);
     instance->frame = 0;
     instance->bit_count = 0;
     instance->high_long = false;
@@ -543,9 +538,7 @@ SubGhzProtocolStatus
     furi_check(context);
     SubGhzProtocolDecoderVw1* instance = context;
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
-        &instance->generic,
-        flipper_format,
-        subghz_protocol_vw_1_const.min_count_bit_for_found);
+        &instance->generic, flipper_format, subghz_protocol_vw_1_const.min_count_bit_for_found);
     if(ret != SubGhzProtocolStatusOk) {
         return ret;
     }

@@ -10,7 +10,10 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { ReviewRow = 0x10000, ReviewSend = 0x20000 };
+enum {
+    ReviewRow = 0x10000,
+    ReviewSend = 0x20000
+};
 
 typedef enum {
     CommitOk,
@@ -42,7 +45,9 @@ static bool read_u32(FlipperFormat* ff, const char* key, uint32_t* data, uint16_
 
 static bool read_entry(SubGhz* app, uint16_t row, ReviewEntry* entry, ReviewPress* press) {
     if(row >= subghz_history_get_item(app->history) ||
-       strcmp(subghz_history_get_protocol_name(app->history, row), SUBGHZ_PROTOCOL_HONDA_ROLLBACK_NAME))
+       strcmp(
+           subghz_history_get_protocol_name(app->history, row),
+           SUBGHZ_PROTOCOL_HONDA_ROLLBACK_NAME))
         return false;
     FlipperFormat* copy = subghz_history_get_raw_data_copy(app->history, row);
     if(!copy) return false;
@@ -50,13 +55,15 @@ static bool read_entry(SubGhz* app, uint16_t row, ReviewEntry* entry, ReviewPres
     SubGhzProtocolDecoderBase* decoder = parser->alloc(NULL);
     uint8_t frame[17];
     bool valid = parser->deserialize(decoder, copy) == SubGhzProtocolStatusOk &&
-                 decoder->protocol == &subghz_protocol_honda_rollback && flipper_format_rewind(copy) &&
+                 decoder->protocol == &subghz_protocol_honda_rollback &&
+                 flipper_format_rewind(copy) &&
                  flipper_format_read_hex(copy, "Frame2", frame, sizeof(frame));
     if(valid && press) {
         memcpy(press->frame2, frame, sizeof(frame));
         flipper_format_rewind(copy);
         valid = flipper_format_read_hex(copy, "Frame1", press->frame1, sizeof(press->frame1)) &&
-                read_u32(copy, "Timing", press->timing, 20) && read_u32(copy, "Gaps", press->gaps, 3);
+                read_u32(copy, "Timing", press->timing, 20) &&
+                read_u32(copy, "Gaps", press->gaps, 3);
     }
     if(valid) {
         memcpy(entry->serial, frame + 4, sizeof(entry->serial));
@@ -109,7 +116,8 @@ static void show_picker(SubGhz* app) {
     for(uint16_t i = start; ready && count < 5 && i < subghz_history_get_item(app->history); i++) {
         ReviewEntry entry;
         if(!read_entry(app, i, &entry, NULL) || (count && !follows(&previous, &entry))) continue;
-        subghz_view_honda_seq_add_row(view, command_icon(entry.command), entry.counter, ReviewRow + i);
+        subghz_view_honda_seq_add_row(
+            view, command_icon(entry.command), entry.counter, ReviewRow + i);
         found = true;
     }
 
@@ -178,11 +186,14 @@ static CommitStatus commit_sequence(SubGhz* app) {
         const uint32_t seq_count = count;
         FlipperFormat* dest = subghz_txrx_get_fff_data(app->txrx);
         if(!(flipper_format_insert_or_update_uint32(dest, "Seq_Count", &seq_count, 1) &&
-             flipper_format_insert_or_update_hex(dest, "Seq_Frame1", frame1, (uint16_t)(17U * count)) &&
-             flipper_format_insert_or_update_hex(dest, "Seq_Frame2", frame2, (uint16_t)(17U * count)) &&
+             flipper_format_insert_or_update_hex(
+                 dest, "Seq_Frame1", frame1, (uint16_t)(17U * count)) &&
+             flipper_format_insert_or_update_hex(
+                 dest, "Seq_Frame2", frame2, (uint16_t)(17U * count)) &&
              flipper_format_insert_or_update_uint32(
                  dest, "Seq_Timing", timing, (uint16_t)(20U * count)) &&
-             flipper_format_insert_or_update_uint32(dest, "Seq_Gaps", gaps, (uint16_t)(3U * count))))
+             flipper_format_insert_or_update_uint32(
+                 dest, "Seq_Gaps", gaps, (uint16_t)(3U * count))))
             status = CommitPrepareFailed;
     }
     if(status == CommitOk) {
@@ -196,7 +207,8 @@ static CommitStatus commit_sequence(SubGhz* app) {
             preset->data,
             preset->data_size);
         format_summary(app, entries, count);
-        for(unsigned i = 0; i < count; i++) app->honda_review.commands[i] = entries[i].command;
+        for(unsigned i = 0; i < count; i++)
+            app->honda_review.commands[i] = entries[i].command;
         app->honda_review.command_count = (uint8_t)count;
     }
     free(entries);
@@ -211,7 +223,8 @@ static CommitStatus commit_sequence(SubGhz* app) {
 void subghz_scene_honda_review_on_enter(void* context) {
     SubGhz* app = context;
     subghz_ensure_honda_seq(app);
-    const bool keep = scene_manager_get_scene_state(app->scene_manager, SubGhzSceneHondaReview) != 0;
+    const bool keep = scene_manager_get_scene_state(app->scene_manager, SubGhzSceneHondaReview) !=
+                      0;
     scene_manager_set_scene_state(app->scene_manager, SubGhzSceneHondaReview, 0);
     if(!keep) {
         app->honda_review.count = 0;

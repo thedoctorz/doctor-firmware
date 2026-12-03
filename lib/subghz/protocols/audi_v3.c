@@ -24,12 +24,12 @@
 
 #define TAG "AudiV3Protocol"
 
-#define AUDI_V3_PRE_LO   220U
-#define AUDI_V3_PRE_HI   470U
-#define AUDI_V3_LONG_LO  580U
-#define AUDI_V3_LONG_HI  980U
-#define AUDI_V3_GAP      980U
-#define AUDI_V3_MIN_PRE  20U
+#define AUDI_V3_PRE_LO  220U
+#define AUDI_V3_PRE_HI  470U
+#define AUDI_V3_LONG_LO 580U
+#define AUDI_V3_LONG_HI 980U
+#define AUDI_V3_GAP     980U
+#define AUDI_V3_MIN_PRE 20U
 
 #define AUDI_V3_SHORT_US 383U
 #define AUDI_V3_LONG_US  766U
@@ -37,15 +37,15 @@
 #define AUDI_V3_DATA_BITS  96U
 #define AUDI_V3_FRAME_BITS 97U /* BCM2: start bit + 96 */
 
-#define AUDI_V3_BCM2_FLAG      40U
-#define AUDI_V3_COUNTER_STEP   3U
+#define AUDI_V3_BCM2_FLAG       40U
+#define AUDI_V3_COUNTER_STEP    3U
 #define AUDI_V3_PREAMBLE_PULSES 274U
-#define AUDI_V3_TAIL_US (AUDI_V3_GAP + 1020U)
+#define AUDI_V3_TAIL_US         (AUDI_V3_GAP + 1020U)
 #define AUDI_V3_UPLOAD_CAPACITY 512U
 
-#define AUDI_V3_MAX_CARS   4U
+#define AUDI_V3_MAX_CARS    4U
 #define AUDI_V3_MAX_KEY_IDS 8U
-#define AUDI_V3_KEY_LINE   192U
+#define AUDI_V3_KEY_LINE    192U
 
 static const SubGhzBlockConst subghz_protocol_audi_v3_const = {
     .te_short = AUDI_V3_SHORT_US,
@@ -265,7 +265,8 @@ static int audi_v3_hex_nibble(char c) {
 
 static bool audi_v3_parse_hex(const char** cursor, uint8_t* out, size_t nbytes) {
     const char* text = *cursor;
-    while(*text == ' ' || *text == '\t' || *text == ',') text++;
+    while(*text == ' ' || *text == '\t' || *text == ',')
+        text++;
     for(size_t i = 0; i < nbytes; i++) {
         int hi = audi_v3_hex_nibble(text[0]);
         int lo = audi_v3_hex_nibble(text[1]);
@@ -306,7 +307,8 @@ static size_t audi_v3_load_cars(AudiV3Bcm2Car* cars, size_t cap) {
         char line[AUDI_V3_KEY_LINE];
         while(n < cap && audi_v3_read_line(file, line, sizeof(line))) {
             const char* cursor = line;
-            while(*cursor == ' ' || *cursor == '\t') cursor++;
+            while(*cursor == ' ' || *cursor == '\t')
+                cursor++;
             if(*cursor == '\0' || *cursor == '#') continue;
 
             char* colon = strchr((char*)cursor, ':');
@@ -317,7 +319,8 @@ static size_t audi_v3_load_cars(AudiV3Bcm2Car* cars, size_t cap) {
             if(!audi_v3_parse_hex(&cursor, car.car_value, 4)) continue;
             while(car.n_ids < AUDI_V3_MAX_KEY_IDS) {
                 const char* save = cursor;
-                while(*cursor == ' ' || *cursor == '\t' || *cursor == ',') cursor++;
+                while(*cursor == ' ' || *cursor == '\t' || *cursor == ',')
+                    cursor++;
                 if(*cursor == '\0') break;
                 if(!audi_v3_parse_hex(&cursor, car.key_ids[car.n_ids], 4)) {
                     cursor = save;
@@ -424,8 +427,7 @@ void* subghz_protocol_encoder_audi_v3_alloc(SubGhzEnvironment* environment) {
     return instance;
 }
 
-static size_t
-    audi_v3_emit(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
+static size_t audi_v3_emit(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
     if(i > 0 && level_duration_get_level(up[i - 1]) == level) {
         uint32_t prev = level_duration_get_duration(up[i - 1]);
         up[i - 1] = level_duration_make(level, prev + us);
@@ -440,11 +442,8 @@ static size_t audi_v3_emit_tail(LevelDuration* up, size_t index, size_t cap) {
 }
 
 /* Pulses KAT's bcm2_pulses: n_pre shorts, opening long (start bit 0), then 96 data bits. */
-static size_t audi_v3_emit_bytes(
-    LevelDuration* up,
-    size_t cap,
-    const uint8_t bytes[12],
-    size_t n_pre) {
+static size_t
+    audi_v3_emit_bytes(LevelDuration* up, size_t cap, const uint8_t bytes[12], size_t n_pre) {
     bool bits[AUDI_V3_FRAME_BITS];
     bits[0] = false; /* start bit */
     for(size_t bi = 0; bi < AUDI_V3_DATA_BITS; bi++) {
@@ -522,7 +521,8 @@ static void subghz_protocol_encoder_audi_v3_get_upload(SubGhzProtocolEncoderAudi
         uint8_t key_num = 0;
         uint32_t counter = 0;
         if(!audi_v3_car_for(bytes, cars, n, &car_i, &key_num, &counter)) {
-            index = audi_v3_emit_bytes(up, AUDI_V3_UPLOAD_CAPACITY, bytes, AUDI_V3_PREAMBLE_PULSES);
+            index =
+                audi_v3_emit_bytes(up, AUDI_V3_UPLOAD_CAPACITY, bytes, AUDI_V3_PREAMBLE_PULSES);
         } else {
             uint8_t status = (uint8_t)((bytes[0] >> 2) & 3U);
             uint8_t button = instance->btn & 3U;
@@ -544,8 +544,8 @@ static void subghz_protocol_encoder_audi_v3_get_upload(SubGhzProtocolEncoderAudi
             instance->chk = next_bytes[11];
             instance->btn = next_bytes[0];
 
-            index =
-                audi_v3_emit_bytes(up, AUDI_V3_UPLOAD_CAPACITY, next_bytes, AUDI_V3_PREAMBLE_PULSES);
+            index = audi_v3_emit_bytes(
+                up, AUDI_V3_UPLOAD_CAPACITY, next_bytes, AUDI_V3_PREAMBLE_PULSES);
         }
     } else if(instance->bcm2) {
         uint8_t bytes[12];
@@ -684,10 +684,7 @@ static void audi_v3_append(SubGhzProtocolDecoderAudiV3* instance, bool level) {
     }
 }
 
-static bool audi_v3_process(
-    SubGhzProtocolDecoderAudiV3* instance,
-    bool have_gap,
-    bool gap_level) {
+static bool audi_v3_process(SubGhzProtocolDecoderAudiV3* instance, bool have_gap, bool gap_level) {
     uint8_t tmp[AUDI_V3_FRAME_BITS];
     size_t n = instance->nbits;
     memcpy(tmp, instance->bits, n);
@@ -898,9 +895,7 @@ SubGhzProtocolStatus
     furi_check(context);
     SubGhzProtocolDecoderAudiV3* instance = context;
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
-        &instance->generic,
-        flipper_format,
-        subghz_protocol_audi_v3_const.min_count_bit_for_found);
+        &instance->generic, flipper_format, subghz_protocol_audi_v3_const.min_count_bit_for_found);
     if(ret != SubGhzProtocolStatusOk) return ret;
 
     instance->btn = (uint8_t)instance->generic.btn;

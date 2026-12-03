@@ -13,7 +13,7 @@
 
 #define TAG "FordV1Jlr"
 
-#define FORD_V1_JLR_KEY_DB_TMP EXT_PATH("subghz/assets/jlr_keys.txt.tmp")
+#define FORD_V1_JLR_KEY_DB_TMP  EXT_PATH("subghz/assets/jlr_keys.txt.tmp")
 #define FORD_V1_JLR_KEY_DB_LINE 96U
 
 static const char ford_v1_jlr_key_db_header[] =
@@ -41,8 +41,8 @@ void ford_v1_jlr_plain_bytes(const FordV1JlrPress* press, uint8_t out[8]) {
 static void ford_v1_jlr_parse_plain(const uint8_t plain[8], FordV1JlrPress* out) {
     out->button = plain[0];
     out->counter = ((uint32_t)plain[1] << 16) | ((uint32_t)plain[2] << 8) | plain[3];
-    out->id = ((uint32_t)plain[4] << 24) | ((uint32_t)plain[5] << 16) |
-              ((uint32_t)plain[6] << 8) | plain[7];
+    out->id = ((uint32_t)plain[4] << 24) | ((uint32_t)plain[5] << 16) | ((uint32_t)plain[6] << 8) |
+              plain[7];
 }
 
 const char* ford_v1_jlr_button_name(uint8_t button) {
@@ -163,7 +163,8 @@ static bool ford_v1_jlr_parse_key_hex(const char* text, uint8_t key[16]) {
         if(c == '\r' || c == '\n' || c == ':' || c == '#') break;
         if(c == ' ' || c == '\t') {
             size_t j = i;
-            while(text[j] == ' ' || text[j] == '\t') j++;
+            while(text[j] == ' ' || text[j] == '\t')
+                j++;
             const char next = text[j];
             if(next == '\0' || next == ':' || next == '#' || next == '\r' || next == '\n') break;
             if(ford_v1_jlr_hex_nibble(next) < 0 && next != '-') break;
@@ -362,10 +363,8 @@ static bool ford_v1_jlr_flipper_is_protocol(FlipperFormat* ff) {
     return matches;
 }
 
-static bool ford_v1_jlr_read_payload_from_ff(
-    FlipperFormat* ff,
-    uint8_t payload[8],
-    uint16_t* folded_out) {
+static bool
+    ford_v1_jlr_read_payload_from_ff(FlipperFormat* ff, uint8_t payload[8], uint16_t* folded_out) {
     if(!ff || !payload || !folded_out) return false;
 
     uint8_t key1[8] = {0};
@@ -377,7 +376,6 @@ static bool ford_v1_jlr_read_payload_from_ff(
         flipper_format_rewind(ff);
         if(!flipper_format_read_hex(ff, "Key2", key2, sizeof(key2))) return false;
     }
-
 
     *folded_out = (uint16_t)(((uint16_t)key1[6] << 8) | key1[7]);
     memcpy(payload, key2, 8);

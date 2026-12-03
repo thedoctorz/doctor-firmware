@@ -266,8 +266,7 @@ static bool mercedes_v0_encoder_upload(MercedesV0Encoder* instance) {
     return true;
 }
 
-static SubGhzProtocolStatus
-    mercedes_v0_encoder_deserialize(void* context, FlipperFormat* format) {
+static SubGhzProtocolStatus mercedes_v0_encoder_deserialize(void* context, FlipperFormat* format) {
     MercedesV0Encoder* instance = context;
     instance->encoder.is_running = false;
     instance->encoder.front = 0;

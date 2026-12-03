@@ -22,11 +22,8 @@ static uint8_t subghz_scene_receiver_dual_config_freq_index(SubGhz* subghz, uint
     return index;
 }
 
-static size_t subghz_scene_receiver_dual_config_walk(
-    SubGhz* subghz,
-    bool si4463,
-    uint8_t mode,
-    size_t arg) {
+static size_t
+    subghz_scene_receiver_dual_config_walk(SubGhz* subghz, bool si4463, uint8_t mode, size_t arg) {
     SubGhzSetting* setting = subghz_txrx_get_setting(subghz->txrx);
     size_t seen = 0;
     for(size_t i = 0; i < subghz_setting_get_preset_count(setting); i++) {
@@ -127,8 +124,7 @@ static void subghz_scene_receiver_dual_config_add_mod(
 
     const size_t shown = subghz_scene_receiver_dual_config_walk(subghz, si4463, 0, pos);
     variable_item_set_current_value_text(
-        item,
-        shown == (size_t)-1 ? preset_name : subghz_setting_get_preset_name(setting, shown));
+        item, shown == (size_t)-1 ? preset_name : subghz_setting_get_preset_name(setting, shown));
 }
 
 void subghz_scene_receiver_dual_config_on_enter(void* context) {

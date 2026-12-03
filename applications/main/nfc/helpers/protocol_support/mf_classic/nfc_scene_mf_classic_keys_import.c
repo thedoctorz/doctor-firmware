@@ -40,10 +40,12 @@ static size_t nfc_mf_classic_keys_import_collect(const MfClassicData* data, uint
         // Gated on the found masks, not on the bytes: an unrecovered slot is zero fill, while a
         // key that genuinely is all zeroes is a real key and has its mask bit set.
         if(FURI_BIT(data->key_a_mask, sector)) {
-            key_count = nfc_mf_classic_keys_import_push_unique(keys, key_count, sec_tr->key_a.data);
+            key_count =
+                nfc_mf_classic_keys_import_push_unique(keys, key_count, sec_tr->key_a.data);
         }
         if(FURI_BIT(data->key_b_mask, sector)) {
-            key_count = nfc_mf_classic_keys_import_push_unique(keys, key_count, sec_tr->key_b.data);
+            key_count =
+                nfc_mf_classic_keys_import_push_unique(keys, key_count, sec_tr->key_b.data);
         }
     }
 

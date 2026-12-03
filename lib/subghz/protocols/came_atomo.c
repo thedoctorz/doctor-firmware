@@ -102,10 +102,7 @@ static uint8_t subghz_protocol_came_atomo_get_btn_code(void);
 void* subghz_protocol_encoder_came_atomo_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
     return subghz_protocol_encoder_common_alloc(
-        sizeof(SubGhzProtocolEncoderCameAtomo),
-        &subghz_protocol_came_atomo,
-        1,
-        1024);
+        sizeof(SubGhzProtocolEncoderCameAtomo), &subghz_protocol_came_atomo, 1, 1024);
 }
 
 static LevelDuration

@@ -23,7 +23,11 @@ static struct {
     atomic_bool stop;
 } press;
 
-bool subghz_captured_press_get(void* callback, void* context, const LevelDuration** data, size_t* count) {
+bool subghz_captured_press_get(
+    void* callback,
+    void* context,
+    const LevelDuration** data,
+    size_t* count) {
     if(callback != subghz_transmitter_yield || !context) return false;
     const SubGhzProtocolEncoderBase* encoder = subghz_transmitter_get_protocol_instance(context);
     if(!encoder || !encoder->protocol || strcmp(encoder->protocol->name, "Honda Rollback"))
@@ -37,7 +41,8 @@ static LevelDuration captured_press_burst_yield(void* unused) {
     UNUSED(unused);
     if(press.cursor >= press.end) return level_duration_reset();
     const LevelDuration value = press.data[press.cursor++];
-    return level_duration_make(level_duration_get_level(value) ^ press.inverted, level_duration_get_duration(value));
+    return level_duration_make(
+        level_duration_get_level(value) ^ press.inverted, level_duration_get_duration(value));
 }
 
 static int32_t captured_press_worker(void* unused) {
@@ -50,8 +55,10 @@ static int32_t captured_press_worker(void* unused) {
     while(press.cursor < press.count && !atomic_load(&press.stop)) {
         press.inverted = !level_duration_get_level(press.data[press.cursor]);
         press.end = press.cursor;
-        while(press.end < press.count && !level_duration_is_reset(press.data[press.end])) press.end++;
-        if(press.end == press.cursor || !press.start(captured_press_burst_yield, NULL, deadline)) return -1;
+        while(press.end < press.count && !level_duration_is_reset(press.data[press.end]))
+            press.end++;
+        if(press.end == press.cursor || !press.start(captured_press_burst_yield, NULL, deadline))
+            return -1;
         while(!atomic_load(&press.stop) && !press.complete()) {
         }
         const uint32_t off_start = DWT->CYCCNT;
@@ -65,7 +72,8 @@ static int32_t captured_press_worker(void* unused) {
             if(press.sequence) {
                 const LevelDuration* data = NULL;
                 size_t count = 0;
-                if(!honda_rollback_sequence_reload(press.owner, (uint8_t)completed, &data, &count) ||
+                if(!honda_rollback_sequence_reload(
+                       press.owner, (uint8_t)completed, &data, &count) ||
                    !data || count < press.first)
                     return -1;
                 press.data = data;
@@ -83,9 +91,14 @@ static int32_t captured_press_worker(void* unused) {
 }
 
 bool subghz_captured_press_start(
-    void* callback, void* context, SubGhzPressDmaStart start,
-    bool (*complete)(void), void (*stop_dma)(void), void (*warm)(void)) {
-    if(press.thread || !subghz_captured_press_get(callback, context, &press.data, &press.count)) return false;
+    void* callback,
+    void* context,
+    SubGhzPressDmaStart start,
+    bool (*complete)(void),
+    void (*stop_dma)(void),
+    void (*warm)(void)) {
+    if(press.thread || !subghz_captured_press_get(callback, context, &press.data, &press.count))
+        return false;
     press.owner = subghz_transmitter_get_protocol_instance(context);
     press.first = 1U;
     press.repeats = 1U;
@@ -96,7 +109,8 @@ bool subghz_captured_press_start(
         const uint32_t repeats = word & 0xFFU;
         const bool repeats_ok = sequence ? repeats >= 2U && repeats <= 5U :
                                            (repeats == 2U || repeats == 3U || repeats == 5U);
-        if((word & ~(HONDA_ROLLBACK_SEQUENCE_FLAG | 0xFFU)) != 0U || press.count < 7U || !repeats_ok)
+        if((word & ~(HONDA_ROLLBACK_SEQUENCE_FLAG | 0xFFU)) != 0U || press.count < 7U ||
+           !repeats_ok)
             return false;
         for(unsigned i = 0; i < 4U; i++) {
             if(!level_duration_is_wait(press.data[2U + i])) return false;
@@ -113,12 +127,15 @@ bool subghz_captured_press_start(
     press.warm = warm;
     atomic_store(&press.stop, false);
     press.thread = furi_thread_alloc_ex("HondaPress", 1024, captured_press_worker, NULL);
-    furi_thread_set_priority(press.thread, press.repeats > 1U ? FuriThreadPriorityNormal : FuriThreadPriorityHigh);
+    furi_thread_set_priority(
+        press.thread, press.repeats > 1U ? FuriThreadPriorityNormal : FuriThreadPriorityHigh);
     furi_thread_start(press.thread);
     return true;
 }
 
-bool subghz_captured_press_active(void) { return press.thread != NULL; }
+bool subghz_captured_press_active(void) {
+    return press.thread != NULL;
+}
 bool subghz_captured_press_complete(void) {
     return furi_thread_get_state(press.thread) == FuriThreadStateStopped;
 }
@@ -129,4 +146,6 @@ void subghz_captured_press_stop(void) {
     press.thread = NULL;
 }
 
-bool subghz_captured_press_inverted(void) { return press.thread && press.inverted; }
+bool subghz_captured_press_inverted(void) {
+    return press.thread && press.inverted;
+}

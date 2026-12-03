@@ -320,21 +320,49 @@ static void subghz_protocol_encoder_nice_flor_s_get_upload(
         }
 
         //Send header
-        index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 37);
+        index = subghz_packed_upload_put(
+            &instance->packed,
+            index,
+            false,
+            (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 37);
         //Send start bit
-        index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
-        index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
+        index = subghz_packed_upload_put(
+            &instance->packed,
+            index,
+            true,
+            (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
+        index = subghz_packed_upload_put(
+            &instance->packed,
+            index,
+            false,
+            (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
 
         //Send key data
         for(uint8_t j = 52; j > 0; j--) {
             if(bit_read(instance->generic.data, j - 1)) {
                 //send bit 1
-                index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
-                index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
+                index = subghz_packed_upload_put(
+                    &instance->packed,
+                    index,
+                    true,
+                    (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
+                index = subghz_packed_upload_put(
+                    &instance->packed,
+                    index,
+                    false,
+                    (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
             } else {
                 //send bit 0
-                index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
-                index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
+                index = subghz_packed_upload_put(
+                    &instance->packed,
+                    index,
+                    true,
+                    (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
+                index = subghz_packed_upload_put(
+                    &instance->packed,
+                    index,
+                    false,
+                    (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
             }
         }
         if(instance->generic.data_count_bit == NICE_ONE_COUNT_BIT) {
@@ -369,17 +397,37 @@ static void subghz_protocol_encoder_nice_flor_s_get_upload(
             for(uint8_t j = (uint8_t)(tail * 8); j > 4; j--) {
                 if(bit_read(instance->generic.data_2, j - 1)) {
                     //send bit 1
-                    index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
-                    index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
+                    index = subghz_packed_upload_put(
+                        &instance->packed,
+                        index,
+                        true,
+                        (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
+                    index = subghz_packed_upload_put(
+                        &instance->packed,
+                        index,
+                        false,
+                        (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
                 } else {
                     //send bit 0
-                    index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
-                    index = subghz_packed_upload_put(&instance->packed, index, false, (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
+                    index = subghz_packed_upload_put(
+                        &instance->packed,
+                        index,
+                        true,
+                        (uint32_t)subghz_protocol_nice_flor_s_const.te_short);
+                    index = subghz_packed_upload_put(
+                        &instance->packed,
+                        index,
+                        false,
+                        (uint32_t)subghz_protocol_nice_flor_s_const.te_long);
                 }
             }
         }
         //Send stop bit
-        index = subghz_packed_upload_put(&instance->packed, index, true, (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
+        index = subghz_packed_upload_put(
+            &instance->packed,
+            index,
+            true,
+            (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
         //instance->encoder.upload[index++] =
         //level_duration_make(false, (uint32_t)subghz_protocol_nice_flor_s_const.te_short * 3);
     }

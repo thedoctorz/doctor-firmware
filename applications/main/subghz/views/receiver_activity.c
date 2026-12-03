@@ -52,7 +52,8 @@ void subghz_receiver_activity_draw(
         const int y = subghz_receiver_activity_y(-column->peak_attenuation, top, baseline);
         subghz_receiver_activity_draw_fill(canvas, x, y, baseline);
         if(column->flags & SubGhzActivityBackground && (x % 4) < 2) {
-            const int floor_y = subghz_receiver_activity_y(-column->background_attenuation, top, baseline);
+            const int floor_y =
+                subghz_receiver_activity_y(-column->background_attenuation, top, baseline);
             canvas_set_color(canvas, ColorWhite);
             if(floor_y > y + 1) canvas_draw_dot(canvas, x, floor_y - 1);
             if(floor_y < baseline) canvas_draw_dot(canvas, x, floor_y + 1);

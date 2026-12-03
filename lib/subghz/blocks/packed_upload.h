@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -51,8 +50,9 @@ static inline LevelDuration subghz_packed_upload_get(const SubGhzPackedUpload* p
     return level_duration_make(value & 0x8000u, value & SUBGHZ_PACKED_UPLOAD_MAX_DURATION);
 }
 
-static inline LevelDuration
-    subghz_packed_upload_yield(SubGhzProtocolBlockEncoder* encoder, const SubGhzPackedUpload* packed) {
+static inline LevelDuration subghz_packed_upload_yield(
+    SubGhzProtocolBlockEncoder* encoder,
+    const SubGhzPackedUpload* packed) {
     if(encoder->repeat == 0 || !encoder->is_running || encoder->size_upload == 0) {
         encoder->is_running = false;
         return level_duration_reset();

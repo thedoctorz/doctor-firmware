@@ -72,8 +72,7 @@ static void subghz_view_honda_seq_draw(Canvas* canvas, void* model) {
 
     if(m->row_count == 0) {
         canvas_set_font(canvas, FontSecondary);
-        canvas_draw_str_aligned(
-            canvas, 64, 30, AlignCenter, AlignCenter, m->empty_hint);
+        canvas_draw_str_aligned(canvas, 64, 30, AlignCenter, AlignCenter, m->empty_hint);
     } else {
         for(uint8_t i = 0; i < HONDA_SEQ_VISIBLE && (i + m->list_offset) < m->row_count; i++) {
             const uint8_t idx = i + m->list_offset;
@@ -119,8 +118,12 @@ static void subghz_view_honda_seq_draw(Canvas* canvas, void* model) {
         if(scrollbar) {
             canvas_set_color(canvas, ColorBlack);
             elements_scrollbar_pos(
-                canvas, 128, HONDA_SEQ_LIST_TOP, HONDA_SEQ_VISIBLE * HONDA_SEQ_FRAME_H,
-                m->selected, m->row_count);
+                canvas,
+                128,
+                HONDA_SEQ_LIST_TOP,
+                HONDA_SEQ_VISIBLE * HONDA_SEQ_FRAME_H,
+                m->selected,
+                m->row_count);
         }
     }
 
@@ -163,13 +166,17 @@ static bool subghz_view_honda_seq_input(InputEvent* event, void* context) {
             if(m->row_count == 0) {
                 handled = (event->key == InputKeyUp || event->key == InputKeyDown);
             } else if(event->key == InputKeyUp) {
-                if(m->selected > 0) m->selected--;
-                else m->selected = m->row_count - 1u;
+                if(m->selected > 0)
+                    m->selected--;
+                else
+                    m->selected = m->row_count - 1u;
                 subghz_view_honda_seq_fix_offset(m);
                 handled = true;
             } else if(event->key == InputKeyDown) {
-                if(m->selected + 1u < m->row_count) m->selected++;
-                else m->selected = 0;
+                if(m->selected + 1u < m->row_count)
+                    m->selected++;
+                else
+                    m->selected = 0;
                 subghz_view_honda_seq_fix_offset(m);
                 handled = true;
             } else if(event->key == InputKeyOk) {
@@ -273,7 +280,8 @@ void subghz_view_honda_seq_set_picked(
         HondaSeqModel * m,
         {
             m->picked_count = n;
-            for(uint8_t i = 0; i < n; i++) m->picked_icons[i] = icons[i];
+            for(uint8_t i = 0; i < n; i++)
+                m->picked_icons[i] = icons[i];
         },
         false);
 }

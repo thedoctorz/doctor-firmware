@@ -60,10 +60,7 @@ void hitag_worker_set_hts_82xx(HitagWorker* worker, const uint8_t pwd[4]) {
                            (uint32_t)pwd[2] << 8 | (uint32_t)pwd[3];
 }
 
-void hitag_worker_get_pages(
-    HitagWorker* worker,
-    uint8_t pages[32],
-    uint8_t known[8]) {
+void hitag_worker_get_pages(HitagWorker* worker, uint8_t pages[32], uint8_t known[8]) {
     memcpy(pages, worker->tag->pageData, 32);
     memcpy(known, worker->tag->pageKnown, 8);
 }
@@ -71,7 +68,8 @@ void hitag_worker_get_pages(
 void hitag_worker_set_pages(HitagWorker* worker, const uint8_t pages[32]) {
     hitag_worker_initialize_tag_data(worker->tag);
     memcpy(worker->tag->pageData, pages, 32);
-    for(uint8_t p = 0; p < 8; p++) worker->tag->pageKnown[p] = 1;
+    for(uint8_t p = 0; p < 8; p++)
+        worker->tag->pageKnown[p] = 1;
     //build tagData so the emulate thread's split_tag_data stays consistent
     hitag_worker_combine_tag_data(worker->tag);
 }
@@ -766,10 +764,8 @@ bool hitag_worker_validate_command(uint32_t* bits, uint8_t len) {
     return false;
 }
 
-
 //dispatch reader-command validation to the Hitag1 or Hitag2 validator (emulate)
-static bool
-    hitag_emu_validate(HitagWorker* worker, uint32_t* bits, uint8_t bitcounter) {
+static bool hitag_emu_validate(HitagWorker* worker, uint32_t* bits, uint8_t bitcounter) {
     // sniff: route the reader-frame validator by what we want to capture, so the right frames
     // are recognized and logged. Password sniff = Hitag2 validator (START_AUTH/READ/password);
     // crypto-nonce sniff = crypto validator (adds the 64-bit nRaR frame); 82xx sniff = Hitag S
@@ -783,8 +779,7 @@ static bool
     }
     if(worker->emulate_hitag2) return hitag2_worker_validate_bits(bits, bitcounter);
     if(worker->emulate_hitagS) return hitags_worker_validate_bits(bits, bitcounter);
-    if(worker->emulate_hitag2_crypto)
-        return hitag2crypto_worker_validate_bits(bits, bitcounter);
+    if(worker->emulate_hitag2_crypto) return hitag2crypto_worker_validate_bits(bits, bitcounter);
     return hitag1_worker_validate_bits(bits, bitcounter);
 }
 
@@ -803,9 +798,7 @@ uint16_t hitag_worker_get_sniff_log(
     return n;
 }
 
-uint8_t hitag_worker_get_sniff_scope(
-    HitagWorker* worker,
-    uint16_t cells[HITAG_SNIFF_SCOPE_MAX]) {
+uint8_t hitag_worker_get_sniff_scope(HitagWorker* worker, uint16_t cells[HITAG_SNIFF_SCOPE_MAX]) {
     uint8_t n = worker->sniff_scope_cnt;
     if(n > HITAG_SNIFF_SCOPE_MAX) n = HITAG_SNIFF_SCOPE_MAX;
     memcpy(cells, worker->sniff_scope, n * sizeof(uint16_t));
@@ -1235,8 +1228,7 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                     } else if(maxBitCounter > 0) {
                                         //end of bitstring caused by invalid delta
 
-                                        if(hitag_emu_validate(
-                                               worker, maxBits, maxBitCounter)) {
+                                        if(hitag_emu_validate(worker, maxBits, maxBitCounter)) {
                                             cmd = 1;
                                             cmdIndex = localMaxIndex;
                                             cmd_end_us = localMaxIndex_us;
@@ -1326,8 +1318,7 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                         minBitCounter++;
                                     } else if(minBitCounter > 0) {
                                         //end of bitstring caused by invalid delta
-                                        if(hitag_emu_validate(
-                                               worker, minBits, minBitCounter)) {
+                                        if(hitag_emu_validate(worker, minBits, minBitCounter)) {
                                             cmd = -1;
                                             cmdIndex = localMinIndex;
                                             cmd_end_us = localMinIndex_us;
@@ -1393,8 +1384,7 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                         sniff_cand = pw;
                                         sniff_cnt = 1;
                                     }
-                                    if(sniff_cnt >= 2 &&
-                                       worker->workerstatus != HitagStatusRead) {
+                                    if(sniff_cnt >= 2 && worker->workerstatus != HitagStatusRead) {
                                         //store the sniffed password into Hitag2 page 1 (RWD)
                                         hitag_store_page(worker->tag->pageData, 1, pw);
                                         worker->tag->pageKnown[1] = 1;
@@ -1466,8 +1456,7 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                     HitagSFrameKind kS = hitag_classify_frame_s(size, v, &addrW);
                                     if(kS == HitagSFrameWrite && addrW == 64) {
                                         worker->sniff_hts_w64 = true;
-                                    } else if(
-                                        worker->sniff_hts_w64 && size >= 39 && size <= 42) {
+                                    } else if(worker->sniff_hts_w64 && size >= 39 && size <= 42) {
                                         worker->sniff_82xx_pwd = v;
                                         worker->sniff_82xx_got = true;
                                         worker->sniff_hts_w64 = false;
@@ -1556,11 +1545,10 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             pg = 3;
                                         } else {
                                             uint32_t pwd = bits[0];
-                                            uint32_t myp =
-                                                worker->tag->pageData[1 * 4 + 0] << 24 |
-                                                worker->tag->pageData[1 * 4 + 1] << 16 |
-                                                worker->tag->pageData[1 * 4 + 2] << 8 |
-                                                worker->tag->pageData[1 * 4 + 3];
+                                            uint32_t myp = worker->tag->pageData[1 * 4 + 0] << 24 |
+                                                           worker->tag->pageData[1 * 4 + 1] << 16 |
+                                                           worker->tag->pageData[1 * 4 + 2] << 8 |
+                                                           worker->tag->pageData[1 * 4 + 3];
                                             if(pwd == myp) pg = 3;
                                         }
                                         break;
@@ -1584,10 +1572,11 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                         dataReply->replyvalue[k] = (uint32_t)((1u << pre) - 1);
                                         dataReply->replytype[k] = pre;
                                         k++;
-                                        uint32_t v = ((uint32_t)worker->tag->pageData[pg * 4 + 0] << 24) |
-                                                     ((uint32_t)worker->tag->pageData[pg * 4 + 1] << 16) |
-                                                     ((uint32_t)worker->tag->pageData[pg * 4 + 2] << 8) |
-                                                     ((uint32_t)worker->tag->pageData[pg * 4 + 3]);
+                                        uint32_t v =
+                                            ((uint32_t)worker->tag->pageData[pg * 4 + 0] << 24) |
+                                            ((uint32_t)worker->tag->pageData[pg * 4 + 1] << 16) |
+                                            ((uint32_t)worker->tag->pageData[pg * 4 + 2] << 8) |
+                                            ((uint32_t)worker->tag->pageData[pg * 4 + 3]);
                                         // leadbit: prepend a '0' data bit -> clean 1->0 preamble/data
                                         // boundary. PROVEN on PM3 to change the reader framing from
                                         // (real>>1)|0x80000000 (MSB forced, unfixable) to a pure
@@ -1641,16 +1630,17 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                     uint8_t txb[4] = {0};
                                     bool haveReply = false;
                                     if(size >= 5 && size <= 7) {
-                                        ht2cActive = false; // START_AUTH -> plain UID, reset crypto
+                                        ht2cActive =
+                                            false; // START_AUTH -> plain UID, reset crypto
                                         memcpy(txb, &worker->tag->pageData[0], 4);
                                         haveReply = true;
                                         worker->emu_auth++;
                                     } else if(size >= 62 && size <= 66) {
-                                        uint32_t uid_le = (uint32_t)worker->tag->pageData[0] |
-                                                          ((uint32_t)worker->tag->pageData[1] << 8) |
-                                                          ((uint32_t)worker->tag->pageData[2]
-                                                           << 16) |
-                                                          ((uint32_t)worker->tag->pageData[3] << 24);
+                                        uint32_t uid_le =
+                                            (uint32_t)worker->tag->pageData[0] |
+                                            ((uint32_t)worker->tag->pageData[1] << 8) |
+                                            ((uint32_t)worker->tag->pageData[2] << 16) |
+                                            ((uint32_t)worker->tag->pageData[3] << 24);
                                         uint32_t nr_le = (uint32_t)fb[0] | ((uint32_t)fb[1] << 8) |
                                                          ((uint32_t)fb[2] << 16) |
                                                          ((uint32_t)fb[3] << 24);
@@ -1659,7 +1649,8 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             HT2_REV32(uid_le),
                                             HT2_REV32(nr_le));
                                         if(ht2_hitag2_cipher_authenticate(&ht2cCs, &fb[4])) {
-                                            ht2cActive = true; // engage before encrypting the reply
+                                            ht2cActive =
+                                                true; // engage before encrypting the reply
                                             memcpy(txb, &worker->tag->pageData[3 * 4], 4);
                                             haveReply = true;
                                             worker->emu_pwd++;
@@ -1710,7 +1701,8 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                     // Hitag1 command validator (same framing/CRC). Reply timing
                                     // rides the Hitag1 branch of the commit below. Hitag1/Hitag2
                                     // reply paths untouched.
-                                    uint8_t firstPageS = 0xff; // page to reply from (0xff = no reply)
+                                    uint8_t firstPageS =
+                                        0xff; // page to reply from (0xff = no reply)
                                     bool withCrcS = false; // UID reply has no CRC; SELECT/READ do
                                     bool htsSendAck = false; // send the 2-bit write ACK "01"
                                     bool htsChallenge = false; // send the encrypted auth response
@@ -1730,97 +1722,100 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             (bits[0] >> 16) & 0xff;
                                         worker->tag->pageData[htsWritePage * 4 + 2] =
                                             (bits[0] >> 8) & 0xff;
-                                        worker->tag->pageData[htsWritePage * 4 + 3] = bits[0] & 0xff;
+                                        worker->tag->pageData[htsWritePage * 4 + 3] = bits[0] &
+                                                                                      0xff;
                                         worker->tag->pageKnown[htsWritePage] = 1;
                                         hitag_worker_combine_tag_data(worker->tag);
                                         htsWriting = false;
                                         htsSendAck = true;
                                     } else {
-                                    uint8_t addrS = 0xff;
-                                    HitagSFrameKind kindS =
-                                        hitag_classify_frame_s(size, bits[0], &addrS);
-                                    // live coupling readout (reuse the emulate counters/UI):
-                                    // UID_REQ -> AUTH, SELECT -> PWD, READ -> RD. Lets the screen
-                                    // show which handshake stage the reader reached.
-                                    if(kindS == HitagSFrameUidReq)
-                                        worker->emu_auth++;
-                                    else if(kindS == HitagSFrameSelect)
-                                        worker->emu_pwd++;
-                                    else if(kindS == HitagSFrameRead)
-                                        worker->emu_read++;
-                                    if(kindS == HitagSFrameUidReq) {
-                                        htsWriting = false; // a fresh session cancels any pending write
-                                        tagState = HitagStateIdle;
-                                        // Track the reader's protocol mode from the UID_REQ opcode:
-                                        // STD (00110) -> Basic (1-bit SOF, no CRC); ADV1/ADV2
-                                        // (11001/11000) -> Advanced (3/6-bit SOF, CRC on SELECT/READ).
-                                        tagMode = ((bits[0] >> (32 - 5)) == 0b00110) ?
-                                                      HitagModeBasic :
-                                                      HitagModeAdvanced;
-                                        // FADV (11010) = Advanced framing but DOUBLE bit rate.
-                                        htsFast = ((bits[0] >> (32 - 5)) == 0b11010);
-                                        firstPageS = 0; // reply the UID (page 0)
-                                    } else if(kindS == HitagSFrameSelect) {
-                                        // SELECT UID = 5-bit opcode then 32-bit UID over bits[0..1]
-                                        uint32_t SN_cmd = bits[0] << 5 | bits[1] >> (32 - 5);
-                                        uint32_t SN_tag = worker->tag->pageData[0] << 24 |
-                                                          worker->tag->pageData[1] << 16 |
-                                                          worker->tag->pageData[2] << 8 |
-                                                          worker->tag->pageData[3];
-                                        if(SN_cmd == SN_tag) {
-                                            tagState = HitagStateSelected;
-                                            firstPageS = 1; // reply the config page (page 1)
-                                            withCrcS = true;
-                                        }
-                                    } else if(
-                                        kindS == HitagSFrameRead &&
-                                        tagState == HitagStateSelected) {
-                                        // READ page addr -> reply it if we hold it. In auth mode
-                                        // (config.auth) with LKP set, the key pages 2/3 are
-                                        // "no access" -> stay silent, exactly like a real tag
-                                        // (hitagS.c: LKP + auth -> *txlen = 0 for page 2/3).
-                                        uint8_t con1S = worker->tag->pageData[1 * 4 + 1];
-                                        bool lkp_no_access = (con1S & 0x80) && (con1S & 0x01) &&
-                                                             (addrS == 2 || addrS == 3);
-                                        if(addrS < HITAG_PAGES && worker->tag->pageKnown[addrS] &&
-                                           !lkp_no_access) {
-                                            firstPageS = addrS;
-                                            withCrcS = true;
-                                        }
-                                    } else if(
-                                        kindS == HitagSFrameWrite &&
-                                        tagState == HitagStateSelected) {
-                                        // WRITE_PAGE addr -> ACK now; the next 40-bit frame carries
-                                        // the data. Page 64 is the virtual 82xx auth page (password
-                                        // write) — always ACK the command and let the data frame
-                                        // check the password. For real pages, honour the config-page
-                                        // lock bits (LKP/LCON/LCKn): a locked page gets no ACK, so
-                                        // the reader sees "no write access" like a real tag.
-                                        if(addrS == 64) {
-                                            htsWriting = true;
-                                            htsWritePage = 64;
-                                            htsSendAck = true;
+                                        uint8_t addrS = 0xff;
+                                        HitagSFrameKind kindS =
+                                            hitag_classify_frame_s(size, bits[0], &addrS);
+                                        // live coupling readout (reuse the emulate counters/UI):
+                                        // UID_REQ -> AUTH, SELECT -> PWD, READ -> RD. Lets the screen
+                                        // show which handshake stage the reader reached.
+                                        if(kindS == HitagSFrameUidReq)
+                                            worker->emu_auth++;
+                                        else if(kindS == HitagSFrameSelect)
+                                            worker->emu_pwd++;
+                                        else if(kindS == HitagSFrameRead)
+                                            worker->emu_read++;
+                                        if(kindS == HitagSFrameUidReq) {
+                                            htsWriting =
+                                                false; // a fresh session cancels any pending write
+                                            tagState = HitagStateIdle;
+                                            // Track the reader's protocol mode from the UID_REQ opcode:
+                                            // STD (00110) -> Basic (1-bit SOF, no CRC); ADV1/ADV2
+                                            // (11001/11000) -> Advanced (3/6-bit SOF, CRC on SELECT/READ).
+                                            tagMode = ((bits[0] >> (32 - 5)) == 0b00110) ?
+                                                          HitagModeBasic :
+                                                          HitagModeAdvanced;
+                                            // FADV (11010) = Advanced framing but DOUBLE bit rate.
+                                            htsFast = ((bits[0] >> (32 - 5)) == 0b11010);
+                                            firstPageS = 0; // reply the UID (page 0)
+                                        } else if(kindS == HitagSFrameSelect) {
+                                            // SELECT UID = 5-bit opcode then 32-bit UID over bits[0..1]
+                                            uint32_t SN_cmd = bits[0] << 5 | bits[1] >> (32 - 5);
+                                            uint32_t SN_tag = worker->tag->pageData[0] << 24 |
+                                                              worker->tag->pageData[1] << 16 |
+                                                              worker->tag->pageData[2] << 8 |
+                                                              worker->tag->pageData[3];
+                                            if(SN_cmd == SN_tag) {
+                                                tagState = HitagStateSelected;
+                                                firstPageS = 1; // reply the config page (page 1)
+                                                withCrcS = true;
+                                            }
                                         } else if(
-                                            addrS < HITAG_PAGES &&
-                                            hitags_page_writable(
-                                                worker->tag->pageData, addrS)) {
-                                            htsWriting = true;
-                                            htsWritePage = addrS;
-                                            htsSendAck = true;
+                                            kindS == HitagSFrameRead &&
+                                            tagState == HitagStateSelected) {
+                                            // READ page addr -> reply it if we hold it. In auth mode
+                                            // (config.auth) with LKP set, the key pages 2/3 are
+                                            // "no access" -> stay silent, exactly like a real tag
+                                            // (hitagS.c: LKP + auth -> *txlen = 0 for page 2/3).
+                                            uint8_t con1S = worker->tag->pageData[1 * 4 + 1];
+                                            bool lkp_no_access = (con1S & 0x80) &&
+                                                                 (con1S & 0x01) &&
+                                                                 (addrS == 2 || addrS == 3);
+                                            if(addrS < HITAG_PAGES &&
+                                               worker->tag->pageKnown[addrS] && !lkp_no_access) {
+                                                firstPageS = addrS;
+                                                withCrcS = true;
+                                            }
+                                        } else if(
+                                            kindS == HitagSFrameWrite &&
+                                            tagState == HitagStateSelected) {
+                                            // WRITE_PAGE addr -> ACK now; the next 40-bit frame carries
+                                            // the data. Page 64 is the virtual 82xx auth page (password
+                                            // write) — always ACK the command and let the data frame
+                                            // check the password. For real pages, honour the config-page
+                                            // lock bits (LKP/LCON/LCKn): a locked page gets no ACK, so
+                                            // the reader sees "no write access" like a real tag.
+                                            if(addrS == 64) {
+                                                htsWriting = true;
+                                                htsWritePage = 64;
+                                                htsSendAck = true;
+                                            } else if(
+                                                addrS < HITAG_PAGES &&
+                                                hitags_page_writable(
+                                                    worker->tag->pageData, addrS)) {
+                                                htsWriting = true;
+                                                htsWritePage = addrS;
+                                                htsSendAck = true;
+                                            }
+                                        } else if(
+                                            size >= 62 && size <= 66 &&
+                                            tagState == HitagStateSelected) {
+                                            // Crypto/auth challenge (rnd + authenticator, 64-bit).
+                                            // Reply the encrypted con2/password exactly like a real
+                                            // tag (hitagS.c case 64): init the Hitag2 cipher from the
+                                            // key+UID+rnd, drop 4 keystream bytes, XOR the plaintext.
+                                            // (The reader gates auth on the response length only and
+                                            // reads pages plain, but the faithful ciphertext lets a
+                                            // reader with the correct key recover the real password.)
+                                            htsChallenge = true;
+                                            worker->emu_pwd++;
                                         }
-                                    } else if(
-                                        size >= 62 && size <= 66 &&
-                                        tagState == HitagStateSelected) {
-                                        // Crypto/auth challenge (rnd + authenticator, 64-bit).
-                                        // Reply the encrypted con2/password exactly like a real
-                                        // tag (hitagS.c case 64): init the Hitag2 cipher from the
-                                        // key+UID+rnd, drop 4 keystream bytes, XOR the plaintext.
-                                        // (The reader gates auth on the response length only and
-                                        // reads pages plain, but the faithful ciphertext lets a
-                                        // reader with the correct key recover the real password.)
-                                        htsChallenge = true;
-                                        worker->emu_pwd++;
-                                    }
                                     }
                                     if(htsSendAck) {
                                         // 2-bit ACK "01" (reader checks rx[0]>>6 == 0b01), Manchester,
@@ -1837,11 +1832,12 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                         dataReply->replyvalue[k] = 0b00000001;
                                         dataReply->replytype[k++] = 2; // data bits "01"
                                         dataReply->replylength = k;
-                                        dmaLen = htsFast ?
-                                                     hitag_worker_yield_dma_buffer_MC8(
-                                                         dataReply, dataDMA, worker->carrierPrescaler) :
-                                                     hitag_worker_yield_dma_buffer_MC(
-                                                         dataReply, dataDMA, worker->carrierPrescaler);
+                                        dmaLen =
+                                            htsFast ?
+                                                hitag_worker_yield_dma_buffer_MC8(
+                                                    dataReply, dataDMA, worker->carrierPrescaler) :
+                                                hitag_worker_yield_dma_buffer_MC(
+                                                    dataReply, dataDMA, worker->carrierPrescaler);
                                     } else if(htsChallenge) {
                                         // Encrypted auth response (hitagS.c case 64): cipher inputs
                                         // are key/UID/rnd bit-reversed, matching the reader so a
@@ -1864,7 +1860,8 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             HT2_REV64(worker->hts_crypto_key),
                                             HT2_REV32(uid_le),
                                             HT2_REV32(le_rx));
-                                        for(uint8_t d = 0; d < 4; d++) ht2_hitag2_byte(&st);
+                                        for(uint8_t d = 0; d < 4; d++)
+                                            ht2_hitag2_byte(&st);
                                         uint8_t pt[4] = {
                                             worker->tag->pageData[1 * 4 + 2], // con2
                                             worker->tag->pageData[1 * 4 + 3], // pwdh0
@@ -1894,11 +1891,12 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             dataReply->replytype[k++] = HITAG_BYTE;
                                         }
                                         dataReply->replylength = k;
-                                        dmaLen = htsFast ?
-                                                     hitag_worker_yield_dma_buffer_MC8(
-                                                         dataReply, dataDMA, worker->carrierPrescaler) :
-                                                     hitag_worker_yield_dma_buffer_MC(
-                                                         dataReply, dataDMA, worker->carrierPrescaler);
+                                        dmaLen =
+                                            htsFast ?
+                                                hitag_worker_yield_dma_buffer_MC8(
+                                                    dataReply, dataDMA, worker->carrierPrescaler) :
+                                                hitag_worker_yield_dma_buffer_MC(
+                                                    dataReply, dataDMA, worker->carrierPrescaler);
                                     } else if(firstPageS != 0xff) {
                                         uint8_t k = 0;
                                         bool adv = (tagMode == HitagModeAdvanced);
@@ -1920,15 +1918,14 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                                 dataReply->replytype[k++] = HITAG_BYTE;
                                             }
                                             dataReply->replylength = k;
-                                            dmaLen = htsFast ?
-                                                         hitag_worker_yield_dma_buffer_AC4(
-                                                             dataReply,
-                                                             dataDMA,
-                                                             worker->carrierPrescaler) :
-                                                         hitag_worker_yield_dma_buffer_AC(
-                                                             dataReply,
-                                                             dataDMA,
-                                                             worker->carrierPrescaler);
+                                            dmaLen = htsFast ? hitag_worker_yield_dma_buffer_AC4(
+                                                                   dataReply,
+                                                                   dataDMA,
+                                                                   worker->carrierPrescaler) :
+                                                               hitag_worker_yield_dma_buffer_AC(
+                                                                   dataReply,
+                                                                   dataDMA,
+                                                                   worker->carrierPrescaler);
                                         } else {
                                             // SELECT/READ response: Manchester (MC4K), 32 data bits.
                                             // SOF = 6 bits in ADV, 1 bit in STD. CRC8 is appended
@@ -1953,15 +1950,14 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                                 dataReply->replytype[k++] = HITAG_CRC;
                                             }
                                             dataReply->replylength = k;
-                                            dmaLen = htsFast ?
-                                                         hitag_worker_yield_dma_buffer_MC8(
-                                                             dataReply,
-                                                             dataDMA,
-                                                             worker->carrierPrescaler) :
-                                                         hitag_worker_yield_dma_buffer_MC(
-                                                             dataReply,
-                                                             dataDMA,
-                                                             worker->carrierPrescaler);
+                                            dmaLen = htsFast ? hitag_worker_yield_dma_buffer_MC8(
+                                                                   dataReply,
+                                                                   dataDMA,
+                                                                   worker->carrierPrescaler) :
+                                                               hitag_worker_yield_dma_buffer_MC(
+                                                                   dataReply,
+                                                                   dataDMA,
+                                                                   worker->carrierPrescaler);
                                         }
                                     }
                                 } else if(size == 5 && (bits[0] >> (32 - 5)) == 0b11001) { //SET_CCNEW
@@ -2236,7 +2232,8 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
                                             &dataDMA->timer_buffer_ccr[0],
                                             dmaLen * sizeof(dataDMA->timer_buffer_ccr[0]));
                                         dataDMA->timer_buffer_arr[0] = wait_ticks - 1;
-                                        dataDMA->timer_buffer_ccr[0] = 0; //inactive during the wait
+                                        dataDMA->timer_buffer_ccr[0] =
+                                            0; //inactive during the wait
                                         furi_hal_rfid_rtf_pull_out_dma_start((size_t)(dmaLen + 1));
                                         FURI_LOG_D(TAG, "hwwait=%lu", (unsigned long)wait_us);
                                     } else {
@@ -2286,4 +2283,3 @@ static int32_t hitag_worker_emulate_thread(void* thread_context) {
 
     return 0;
 }
-

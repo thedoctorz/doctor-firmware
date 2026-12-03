@@ -538,7 +538,6 @@ static bool honda_v1_build_upload(SubGhzProtocolEncoderHondaV1* instance) {
 void subghz_protocol_encoder_honda_v1_stop(void* context);
 LevelDuration subghz_protocol_encoder_honda_v1_yield(void* context);
 
-
 const SubGhzProtocolDecoder subghz_protocol_honda_v1_decoder = {
     .alloc = subghz_protocol_decoder_honda_v1_alloc,
     .free = subghz_protocol_decoder_common_free,

@@ -8,57 +8,57 @@
     3000 //big enough for HT/TC refill timing, small enough to keep Hitag2 password injection within the tag's ~40ms inter-frame window
 #define HITAG_CMD_BUFFER_SIZE 100 //this was originally 1000, but can be lowered
 
-#define READ_BUFFER_SIZE 4000
+#define READ_BUFFER_SIZE  4000
 #define READ_BUFFER_COUNT 4
 
-#define EMULATE_BUFFER_SIZE 50
+#define EMULATE_BUFFER_SIZE  50
 #define EMULATE_BUFFER_COUNT 50
 
 //bitlength/ID for read cmd structure
-#define HITAG_STOP 102
-#define HITAG_ON 101
-#define HITAG_OFF 100
-#define HITAG_SET 5
+#define HITAG_STOP   102
+#define HITAG_ON     101
+#define HITAG_OFF    100
+#define HITAG_SET    5
 #define HITAG_SELECT 5
-#define HITAG_CMD 4
-#define HITAG_BYTE 8
-#define HITAG_CRC 8
+#define HITAG_CMD    4
+#define HITAG_BYTE   8
+#define HITAG_CRC    8
 
 //carrier periods for read cmd structure
-#define HITAG_LOW 7
+#define HITAG_LOW       7
 #define HITAG_STOP_HIGH 40
-#define HITAG_1_HIGH 21
-#define HITAG_0_HIGH 15
+#define HITAG_1_HIGH    21
+#define HITAG_0_HIGH    15
 
 //bitlength for emulate reply cmd structure
-#define HITAG_PAGE 32
-#define HITAG_STARTBIT 1
+#define HITAG_PAGE      32
+#define HITAG_STARTBIT  1
 #define HITAG_STARTBIT3 3
 #define HITAG_STARTBIT6 6
-#define HITAG_ACK 3
-#define HITAG_ACK_ADV 8
+#define HITAG_ACK       3
+#define HITAG_ACK_ADV   8
 
 #define HITAG_BASEPERIOD 8
 
 //carrier periods for read reply decoding
-#define HITAG_DURATION_S 256
-#define HITAG_DURATION_M 384
-#define HITAG_DURATION_L 512
+#define HITAG_DURATION_S            256
+#define HITAG_DURATION_M            384
+#define HITAG_DURATION_L            512
 #define HITAG_DURATION_ERROR_MARGIN 0.20
 
 #define HITAG_BITPERIODS_AC 64
 #define HITAG_BITPERIODS_MC 32
 
 // sniff targets (worker->sniff_target): what a passive sniff extracts
-#define HITAG_SNIFF_TGT_PWD 0 // Hitag2 reader password (plaintext 32-bit frame)
+#define HITAG_SNIFF_TGT_PWD   0 // Hitag2 reader password (plaintext 32-bit frame)
 #define HITAG_SNIFF_TGT_NONCE 1 // Hitag2 crypto nR/aR pairs (64-bit auth frames)
-#define HITAG_SNIFF_TGT_82XX 2 // Hitag S 8268/8310 password (write to virtual page 64)
+#define HITAG_SNIFF_TGT_82XX  2 // Hitag S 8268/8310 password (write to virtual page 64)
 
 //MISC
-#define READ 1
+#define READ  1
 #define WRITE 2
 
-#define CRC_PRESET 0xFF
+#define CRC_PRESET  0xFF
 #define CRC_POLYNOM 0x1D
 
 // Hitag2 tag response delay (T_wresp, spec 204..212 carrier periods): where the
@@ -178,7 +178,8 @@ struct HitagWorker {
     uint32_t emu_wresp_us; // T_wresp in us (default 1664)
     uint8_t emu_leadbit; // 1 = prepend a '0' data bit (clean preamble/data boundary)
     uint8_t emu_lean; // 1 = skip the live command-log write (min reply-path latency/jitter)
-    uint8_t emu_fast; // 1 = answer config on ANY 32-bit frame (skip pwd==RWD gate); marginal-coupling mode
+    uint8_t
+        emu_fast; // 1 = answer config on ANY 32-bit frame (skip pwd==RWD gate); marginal-coupling mode
 
     // live emulate counts by reader-command type (coupling-quality readout).
     // Intentional benign data race: written only by the worker thread, read only by the GUI
@@ -211,7 +212,6 @@ static inline void hitag_store_page(uint8_t* pageData, uint8_t page, uint32_t va
     pageData[page * 4 + 2] = (uint8_t)(val >> 8);
     pageData[page * 4 + 3] = (uint8_t)val;
 }
-
 
 // --- shared helpers (defined in hitag_worker.c, called across the protocol modules) ---
 void hitag_worker_calc_crc(uint8_t* crc, uint8_t data, uint8_t bitcount);

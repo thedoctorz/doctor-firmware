@@ -91,11 +91,9 @@ static void subghz_scene_add_to_history_callback(
            decoder_base,
            &preset,
            (uint32_t)(subghz_scene_decode_raw_air_time_us / 1000))) {
-
         subghz->state_notifications = SubGhzNotificationStateRxDone;
 
-        subghz_view_receiver_add_item_to_menu(
-            subghz->subghz_receiver, subghz->history, idx, "");
+        subghz_view_receiver_add_item_to_menu(subghz->subghz_receiver, subghz->history, idx, "");
 
         subghz_scene_receiver_update_statusbar(subghz);
     }
@@ -181,7 +179,6 @@ bool subghz_scene_decode_raw_next(SubGhz* subghz) {
 void subghz_scene_decode_raw_on_enter(void* context) {
     SubGhz* subghz = context;
 
-
     subghz_view_receiver_set_mode(subghz->subghz_receiver, SubGhzViewReceiverModeFile);
     subghz_view_receiver_set_callback(
         subghz->subghz_receiver, subghz_scene_decode_raw_callback, subghz);
@@ -208,12 +205,10 @@ void subghz_scene_decode_raw_on_enter(void* context) {
         subghz_view_receiver_exit(subghz->subghz_receiver);
         subghz->rx_list_owner = 0;
         for(uint16_t i = 0; i < subghz_history_get_item(subghz->history); i++) {
-            subghz_view_receiver_add_item_to_menu(
-                subghz->subghz_receiver, subghz->history, i, "");
+            subghz_view_receiver_add_item_to_menu(subghz->subghz_receiver, subghz->history, i, "");
         }
         subghz_view_receiver_set_idx_menu(subghz->subghz_receiver, subghz->idx_menu_chosen);
     }
-
 
     subghz_scene_receiver_update_statusbar(subghz);
 

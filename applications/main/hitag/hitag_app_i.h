@@ -17,17 +17,17 @@
 #include "hitag_worker.h"
 #include "hitag_frames.h"
 
-#define HITAG_DIR EXT_PATH("apps_data/hitag")
-#define HITAG_EXT ".hitag"
-#define HITAG_CONF EXT_PATH("apps_data/hitag/settings.conf")
-#define HITAG_NAME_LEN 32
-#define HITAG_LINE_LEN 24
+#define HITAG_DIR       EXT_PATH("apps_data/hitag")
+#define HITAG_EXT       ".hitag"
+#define HITAG_CONF      EXT_PATH("apps_data/hitag/settings.conf")
+#define HITAG_NAME_LEN  32
+#define HITAG_LINE_LEN  24
 #define HITAG_LINES_MAX 12
-#define HITAG_VISIBLE 4 
-#define HITAG_AT_NPRE 1 // preamble fixed at 4 (proven best)
+#define HITAG_VISIBLE   4
+#define HITAG_AT_NPRE   1 // preamble fixed at 4 (proven best)
 #define HITAG_AT_NWRESP 3 // T_wresp fine, in-window: {1664,1648,1680}
 #define HITAG_AT_NCOMBO (HITAG_AT_NPRE * HITAG_AT_NWRESP) // 3
-#define HITAG_AT_DWELL 24 // ~6s per combo
+#define HITAG_AT_DWELL  24 // ~6s per combo
 
 typedef enum {
     HitagViewSubmenu,

@@ -5,8 +5,8 @@
 #include <loader/firmware_api/firmware_api.h>
 #include <storage/storage.h>
 
-#define TAG "SubGhzEncoderPlugin"
-#define ENCODER_PLUGIN_DIRECTORY EXT_PATH("apps_data/subghz/plugins/")
+#define TAG                             "SubGhzEncoderPlugin"
+#define ENCODER_PLUGIN_DIRECTORY        EXT_PATH("apps_data/subghz/plugins/")
 #define ENCODER_PLUGIN_MIN_FREE_MAPPED  (12 * 1024)
 #define ENCODER_PLUGIN_MIN_BLOCK_MAPPED (3 * 1024)
 
@@ -46,8 +46,7 @@ SubGhzProtocolStatus subghz_encoder_plugin_deserialize(
     FlipperApplication* app = flipper_application_alloc(storage, firmware_api_interface);
     SubGhzProtocolStatus status = SubGhzProtocolStatusErrorEncoderUnavailable;
     do {
-        const FlipperApplicationPreloadStatus preload =
-            flipper_application_preload(app, path);
+        const FlipperApplicationPreloadStatus preload = flipper_application_preload(app, path);
         if(preload != FlipperApplicationPreloadStatusSuccess) {
             FURI_LOG_W(TAG, "%s preload failed (%d)", id, preload);
             if(preload == FlipperApplicationPreloadStatusNotEnoughMemory) {
@@ -69,8 +68,7 @@ SubGhzProtocolStatus subghz_encoder_plugin_deserialize(
 
         const FlipperAppPluginDescriptor* descriptor =
             flipper_application_plugin_get_descriptor(app);
-        if(!descriptor || !descriptor->appid ||
-           strcmp(descriptor->appid, id) != 0 ||
+        if(!descriptor || !descriptor->appid || strcmp(descriptor->appid, id) != 0 ||
            descriptor->ep_api_version != SUBGHZ_ENCODER_PLUGIN_API_VERSION) {
             break;
         }

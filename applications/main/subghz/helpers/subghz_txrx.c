@@ -128,7 +128,8 @@ static void subghz_txrx_capture_tap(bool level, uint32_t duration, void* context
 static void subghz_txrx_capture_start(SubGhzTxRx* instance) {
     if(instance->raw_recording &&
        instance->radio_device_type != SubGhzRadioDeviceTypeExternalCC1101) {
-        subghz_devices_start_async_rx_raw(instance->radio_device, subghz_txrx_capture_tap, instance);
+        subghz_devices_start_async_rx_raw(
+            instance->radio_device, subghz_txrx_capture_tap, instance);
     } else {
         subghz_devices_start_async_rx(instance->radio_device, subghz_txrx_capture_tap, instance);
     }
@@ -315,8 +316,8 @@ static const char* subghz_txrx_protocol_name_alias(const char* name) {
 static void subghz_txrx_radio_device_power_on(SubGhzTxRx* instance) {
     Power* power = furi_record_open(RECORD_POWER);
     if(!instance->radio_power_acquired) {
-        instance->radio_power_was_requested =
-            power_is_otg_enabled(power) || furi_hal_power_is_otg_enabled();
+        instance->radio_power_was_requested = power_is_otg_enabled(power) ||
+                                              furi_hal_power_is_otg_enabled();
         instance->radio_power_acquired = true;
     }
     power_enable_otg(power, true);
@@ -905,11 +906,14 @@ static bool subghz_txrx_tx(SubGhzTxRx* instance, uint32_t frequency) {
 
     const LevelDuration* press_data;
     size_t press_count;
-    const bool gated = instance->transmitter && subghz_captured_press_get(
-        subghz_transmitter_yield, instance->transmitter, &press_data, &press_count);
+    const bool gated =
+        instance->transmitter &&
+        subghz_captured_press_get(
+            subghz_transmitter_yield, instance->transmitter, &press_data, &press_count);
     const char* device_name = subghz_devices_get_name(instance->radio_device);
     if(gated && strcmp(device_name, SUBGHZ_DEVICE_CC1101_INT_NAME) &&
-       strcmp(device_name, SUBGHZ_DEVICE_CC1101_EXT_NAME)) return false;
+       strcmp(device_name, SUBGHZ_DEVICE_CC1101_EXT_NAME))
+        return false;
     bool ret = gated || subghz_devices_set_tx(instance->radio_device);
     if(ret) {
         subghz_txrx_speaker_on(instance);
@@ -2781,16 +2785,14 @@ static SubGhzReceiver* subghz_txrx_dual_alloc_receiver(
     for(size_t i = 0; i < total; i++) {
         const SubGhzProtocol* protocol = subghz_protocol_registry_get_by_index(registry, i);
         if((protocol->flag & (SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_BinRAW)) &&
-           !(protocol->flag & SubGhzProtocolFlag_RAW) &&
-           (protocol->flag & modulation) && (protocol->flag & band) && protocol->decoder &&
-           protocol->decoder->alloc) {
+           !(protocol->flag & SubGhzProtocolFlag_RAW) && (protocol->flag & modulation) &&
+           (protocol->flag & band) && protocol->decoder && protocol->decoder->alloc) {
             protocols[count++] = protocol;
         }
     }
     const SubGhzProtocolRegistry filtered = {.items = protocols, .size = count};
     subghz_environment_set_protocol_registry(environment, &filtered);
-    SubGhzReceiver* receiver = subghz_receiver_alloc_init_ex(
-        environment, SubGhzProtocolFlag_RAW);
+    SubGhzReceiver* receiver = subghz_receiver_alloc_init_ex(environment, SubGhzProtocolFlag_RAW);
     subghz_environment_set_protocol_registry(environment, registry);
     free(protocols);
     FURI_LOG_I(TAG, "Dual RX: %zu matching decoders, heap %zu", count, memmgr_get_free_heap());
@@ -2931,8 +2933,11 @@ bool subghz_txrx_dual_begin(SubGhzTxRx* instance) {
     const bool bin_raw_int = subghz_receiver_prepare_bin_raw(instance->receiver);
     const bool bin_raw_ext = subghz_receiver_prepare_bin_raw(instance->receiver_ext);
     if(!bin_raw_int || !bin_raw_ext)
-        FURI_LOG_W(TAG, "BinRAW workspace unavailable at dual RX start (int=%u ext=%u)",
-                   bin_raw_int, bin_raw_ext);
+        FURI_LOG_W(
+            TAG,
+            "BinRAW workspace unavailable at dual RX start (int=%u ext=%u)",
+            bin_raw_int,
+            bin_raw_ext);
     subghz_txrx_dual_start_chain(
         instance->radio_device_ext, instance->preset_ext, instance->worker_ext);
     subghz_txrx_dual_start_chain(instance->radio_device_int, instance->preset, instance->worker);

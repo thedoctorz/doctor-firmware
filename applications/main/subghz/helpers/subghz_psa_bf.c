@@ -97,8 +97,8 @@ static void subghz_psa_bf_show_progress(SubGhz* subghz) {
     uint32_t pct_tenths = total ? (uint32_t)((uint64_t)cur * 1000 / total) : 0;
     if(pct_tenths > 1000) pct_tenths = 1000;
 
-    const bool deterministic =
-        (g_bf_kind == SubGhzBfKindHitag2) || (g_bf_kind == SubGhzBfKindEpoch);
+    const bool deterministic = (g_bf_kind == SubGhzBfKindHitag2) ||
+                               (g_bf_kind == SubGhzBfKindEpoch);
 
     if(g_bf_kind == SubGhzBfKindEpoch) {
         widget_add_string_element(widget, 62, 0, AlignLeft, AlignTop, FontPrimary, "Sync Epoch");
@@ -107,8 +107,7 @@ static void subghz_psa_bf_show_progress(SubGhz* subghz) {
         if(cur > 0) {
             const uint32_t elapsed_ms = furi_get_tick() - g_epoch_start_tick;
             const uint32_t rem = total > cur ? total - cur : 0U;
-            const uint32_t eta_s =
-                (uint32_t)(((uint64_t)elapsed_ms * rem / cur + 999U) / 1000U);
+            const uint32_t eta_s = (uint32_t)(((uint64_t)elapsed_ms * rem / cur + 999U) / 1000U);
             if(eta_s > 60U) {
                 furi_string_printf(eta, "~%lum%02lus", eta_s / 60U, eta_s % 60U);
             } else {
@@ -311,8 +310,8 @@ bool subghz_psa_bf_start(SubGhz* subghz) {
         g_epoch_state = state;
         g_bf_kind = SubGhzBfKindEpoch;
         g_epoch_start_tick = furi_get_tick();
-        g_bf_thread = furi_thread_alloc_ex(
-            "Hitag2Epoch", 2048, hitag2_epoch_search_thread_entry, state);
+        g_bf_thread =
+            furi_thread_alloc_ex("Hitag2Epoch", 2048, hitag2_epoch_search_thread_entry, state);
     } else {
         return false;
     }

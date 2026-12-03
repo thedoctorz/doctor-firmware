@@ -684,9 +684,7 @@ static void subghz_history_format_item_string(
             const bool half_rate = subghz_history_read_uint32(ff, "TE", &te) &&
                                    (te == KEELOQ_TE_FAST);
             furi_string_printf(
-                protocol,
-                half_rate ? "KL HR %s" : "KL %s",
-                furi_string_get_cstr(manufacture));
+                protocol, half_rate ? "KL HR %s" : "KL %s", furi_string_get_cstr(manufacture));
         } else if(!strcmp(furi_string_get_cstr(protocol), "Kia V3/V4")) {
             uint32_t kia_version = 0;
             if(subghz_history_read_uint32(ff, "KIAVersion", &kia_version)) {
@@ -1033,8 +1031,7 @@ bool subghz_history_add_to_history_source(
     furi_assert(instance);
     furi_mutex_acquire(instance->format_mutex, FuriWaitForever);
     const bool added =
-        subghz_history_add_to_history_source_locked(
-            instance, context, preset, source, air_time);
+        subghz_history_add_to_history_source_locked(instance, context, preset, source, air_time);
     furi_mutex_release(instance->format_mutex);
     return added;
 }

@@ -425,9 +425,8 @@ LevelDuration subghz_protocol_encoder_fiat_v0_yield(void* context) {
     }
     return ret;
 }
-SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v0, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
-    void* context,
-    FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v0, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)
+(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderFiatV0* instance = context;
 

@@ -176,14 +176,14 @@ static const SubGhzBlockConst subghz_protocol_vag_const = {
 #define VAG_T12_GAP_DELTA    200u
 #define VAG_T12_PREAMBLE_MIN 151u
 
-#define VAG_T34_TE_SHORT     500u
-#define VAG_T34_TE_LONG      1000u
-#define VAG_T34_TE_DELTA     100u
-#define VAG_T34_LONG_DELTA   200u
-#define VAG_T34_SYNC         750u
-#define VAG_T34_SYNC_DELTA   150u
-#define VAG_T34_PREAMBLE_MIN 31u
-#define VAG_T34_SYNC_PAIRS   3u
+#define VAG_T34_TE_SHORT       500u
+#define VAG_T34_TE_LONG        1000u
+#define VAG_T34_TE_DELTA       100u
+#define VAG_T34_LONG_DELTA     200u
+#define VAG_T34_SYNC           750u
+#define VAG_T34_SYNC_DELTA     150u
+#define VAG_T34_PREAMBLE_MIN   31u
+#define VAG_T34_SYNC_PAIRS     3u
 #define VAG_T34_PREAMBLE_PAIRS 126u
 #define VAG_T34_TX_FRAMES      2u
 #define VAG_T34_TX_REPEAT_GAP  1000u

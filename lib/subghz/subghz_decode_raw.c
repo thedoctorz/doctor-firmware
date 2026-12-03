@@ -188,10 +188,12 @@ static SubGhzDecodeRawStatus
             uint32_t count = 0;
             flipper_format_rewind(file);
             if(!flipper_format_read_string(file, "Custom_preset_module", temp) ||
-               furi_string_cmp_str(temp, "CC1101") != 0) break;
+               furi_string_cmp_str(temp, "CC1101") != 0)
+                break;
             flipper_format_rewind(file);
             if(!flipper_format_get_value_count(file, "Custom_preset_data", &count) ||
-               count < 10U || count > 512U || (count & 1U)) break;
+               count < 10U || count > 512U || (count & 1U))
+                break;
             preset->data = malloc(count);
             preset->data_size = count;
             flipper_format_rewind(file);

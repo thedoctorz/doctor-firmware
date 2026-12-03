@@ -851,7 +851,8 @@ SubGhzProtocolStatus subghz_protocol_decoder_ford_v1_serialize(
             }
             FuriString* display = furi_string_alloc();
             if(!instance->jlr_deciphered) {
-                furi_string_printf(display, "%s - %s", SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME, "need key");
+                furi_string_printf(
+                    display, "%s - %s", SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME, "need key");
             } else if(btn_name) {
                 furi_string_printf(display, "%s - %s", SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME, btn_name);
             } else {
@@ -991,11 +992,7 @@ void subghz_protocol_decoder_ford_v1_get_string(void* context, FuriString* outpu
     subghz_block_generic_global.cnt_is_available = editable;
     if(editable) {
         ford_v1_get_string_setup_editor(
-            instance->generic.btn,
-            instance->generic.cnt,
-            4,
-            instance->jlr ? 24 : 28,
-            4);
+            instance->generic.btn, instance->generic.cnt, 4, instance->jlr ? 24 : 28, 4);
     }
 
     const uint64_t key1 = instance->generic.data;
@@ -1072,10 +1069,7 @@ void subghz_protocol_decoder_ford_v1_get_string(void* context, FuriString* outpu
                 instance->generic.btn);
         } else {
             furi_string_cat_printf(
-                output,
-                "Cnt:%0*lX\r\n",
-                5,
-                (unsigned long)instance->generic.cnt);
+                output, "Cnt:%0*lX\r\n", 5, (unsigned long)instance->generic.cnt);
         }
         furi_string_cat_printf(
             output, "CRC:%04lX [%s]\r\n", (unsigned long)crc16, crc_ok ? "OK" : "ERR");
@@ -1282,7 +1276,6 @@ static uint8_t ford_v1_jlr_get_btn_code(void) {
 }
 
 static void ford_v1_encoder_build_jlr_next(SubGhzProtocolEncoderFordV1* instance) {
-
     uint32_t cnt = instance->generic.cnt;
     if(!subghz_block_generic_global_counter_override_get(&cnt)) {
         cnt = (instance->generic.cnt + 2U) & FORD_V1_JLR_COUNTER_MASK;
@@ -1367,7 +1360,6 @@ SUBGHZ_EXTERNAL_ENCODER(ford_v1)(void* context, FlipperFormat* flipper_format) {
             instance->crc_calc =
                 (uint16_t)(((uint16_t)instance->raw_tx[15] << 8) | instance->raw_tx[16]);
         } else {
-
             instance->jlr = 1U;
             const uint16_t folded =
                 (uint16_t)(((uint16_t)instance->raw_tx[5] << 8) | instance->raw_tx[6]);
@@ -1381,7 +1373,6 @@ SUBGHZ_EXTERNAL_ENCODER(ford_v1)(void* context, FlipperFormat* flipper_format) {
                 instance->generic.btn = press.button;
                 instance->generic.cnt = press.counter & FORD_V1_JLR_COUNTER_MASK;
             } else {
-
                 uint32_t replay_flag = 0U;
                 flipper_format_rewind(flipper_format);
                 (void)flipper_format_read_uint32(flipper_format, "Replay", &replay_flag, 1U);
@@ -1467,7 +1458,8 @@ SUBGHZ_EXTERNAL_ENCODER(ford_v1)(void* context, FlipperFormat* flipper_format) {
             ford_v1_encoder_patch_key1_low_bits(instance);
         }
 
-        instance->encoder.repeat = ford_v1_encoder_read_repeat(flipper_format, FORD_V1_PRESS_REPEAT);
+        instance->encoder.repeat =
+            ford_v1_encoder_read_repeat(flipper_format, FORD_V1_PRESS_REPEAT);
 
         ford_v1_encoder_build_burst(instance, ford_v1_press_flags[instance->burst_idx]);
 

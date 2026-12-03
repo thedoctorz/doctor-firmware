@@ -292,7 +292,8 @@ static bool subghz_protocol_raw_save_to_file_write(SubGhzProtocolDecoderRAW* ins
         furi_string_set_str(line, "RAW_Data: ");
         for(uint16_t i = 0; i < instance->ind_write; i++) {
             furi_string_cat_printf(
-                line, (i + 1u < instance->ind_write) ? "%" PRIi32 " " : "%" PRIi32,
+                line,
+                (i + 1u < instance->ind_write) ? "%" PRIi32 " " : "%" PRIi32,
                 instance->upload_raw[i]);
         }
         furi_string_push_back(line, '\n');
@@ -394,7 +395,8 @@ void subghz_protocol_decoder_raw_feed(void* context, bool level, uint32_t durati
     furi_check(context);
     SubGhzProtocolDecoderRAW* instance = context;
     // Add check if we got duration higher than 1 second, we skipping it, temp fix
-    if(!instance->write_failed && !instance->pause && instance->upload_raw && duration < 1000000U) {
+    if(!instance->write_failed && !instance->pause && instance->upload_raw &&
+       duration < 1000000U) {
         if(duration > subghz_protocol_raw_const.te_short) {
             if(instance->last_level != level) {
                 instance->last_level = (level ? true : false);

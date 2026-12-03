@@ -135,7 +135,10 @@ static void subghz_scene_receiver_dual_present_pending(SubGhz* subghz) {
         while(subghz->rx_presented < end) {
             const uint16_t idx = subghz->rx_presented++;
             subghz_view_receiver_add_item_to_menu(
-                subghz->subghz_receiver, history, idx, subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, idx)));
+                subghz->subghz_receiver,
+                history,
+                idx,
+                subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, idx)));
         }
         subghz->state_notifications = SubGhzNotificationStateRxDone;
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateAddKey);
@@ -161,7 +164,6 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
     SubGhzHistory* history = subghz->history;
     subghz_txrx_dual_rx_stop(subghz->txrx);
 
-
     if(subghz_rx_key_state_get(subghz) == SubGhzRxKeyStateIDLE) {
         subghz_txrx_dual_set_preset_int(
             subghz->txrx, SUBGHZ_DUAL_DEFAULT_INT_MOD, SUBGHZ_DUAL_DEFAULT_FREQ);
@@ -181,8 +183,7 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
     subghz_history_compact(history);
     const uint16_t history_count = subghz_history_get_item(history);
     const bool list_in_sync =
-        history_count > 0 && subghz->rx_list_owner == 2 &&
-        subghz->rx_presented == history_count &&
+        history_count > 0 && subghz->rx_list_owner == 2 && subghz->rx_presented == history_count &&
         subghz_view_receiver_get_item_count(subghz->subghz_receiver) == history_count;
     if(list_in_sync) {
         subghz_view_receiver_exit_keep_items(subghz->subghz_receiver);
@@ -192,7 +193,10 @@ void subghz_scene_receiver_dual_on_enter(void* context) {
     subghz->rx_list_owner = 2;
     for(uint16_t i = 0; !list_in_sync && i < history_count; i++) {
         subghz_view_receiver_add_item_to_menu(
-            subghz->subghz_receiver, history, i, subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, i)));
+            subghz->subghz_receiver,
+            history,
+            i,
+            subghz_scene_receiver_dual_prefix(subghz_history_get_source(history, i)));
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateAddKey);
     }
 

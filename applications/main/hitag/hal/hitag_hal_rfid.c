@@ -9,26 +9,26 @@
 #include <stm32wbxx_ll_comp.h>
 #include <stm32wbxx_ll_dma.h>
 
-#define FURI_HAL_RFID_RTF_REPLY_CAP_MAX 256
-#define FURI_HAL_RFID_RTF_PULL_OUT_TIMER TIM2
+#define FURI_HAL_RFID_RTF_REPLY_CAP_MAX          256
+#define FURI_HAL_RFID_RTF_PULL_OUT_TIMER         TIM2
 //#define FURI_HAL_RFID_RTF_PULL_OUT_TIMER_BUS FuriHalBusTIM2
 #define FURI_HAL_RFID_RTF_PULL_OUT_TIMER_CHANNEL LL_TIM_CHANNEL_CH3
 
-#define FURI_HAL_RFID_RTF_CARRIER_IN_TIMER TIM2
-#define FURI_HAL_RFID_RTF_CARRIER_IN_TIMER_BUS FuriHalBusTIM2
+#define FURI_HAL_RFID_RTF_CARRIER_IN_TIMER        TIM2
+#define FURI_HAL_RFID_RTF_CARRIER_IN_TIMER_BUS    FuriHalBusTIM2
 #define FURI_HAL_RFID_RTF_CARRIER_IN_TIMER_DIR_CH LL_TIM_CHANNEL_CH1
 
-#define FURI_HAL_RFID_RTF_CARRIER_IN_REFERENCE_TIMER TIM1
+#define FURI_HAL_RFID_RTF_CARRIER_IN_REFERENCE_TIMER     TIM1
 #define FURI_HAL_RFID_RTF_CARRIER_IN_REFERENCE_TIMER_BUS FuriHalBusTIM1
 
-#define CARRIER_OUT_TIMER TIM1
-#define CARRIER_OUT_TIMER_BUS FuriHalBusTIM1
+#define CARRIER_OUT_TIMER         TIM1
+#define CARRIER_OUT_TIMER_BUS     FuriHalBusTIM1
 #define CARRIER_OUT_TIMER_CHANNEL LL_TIM_CHANNEL_CH1 // or LL_TIM_CHANNEL_CH1N
 
 // DMA Channels definition for RTF mode
-#define FURI_HAL_RFID_RTF_PULL_OUT_DMA DMA2
-#define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH1 LL_DMA_CHANNEL_1
-#define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH2 LL_DMA_CHANNEL_2
+#define FURI_HAL_RFID_RTF_PULL_OUT_DMA         DMA2
+#define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH1     LL_DMA_CHANNEL_1
+#define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH2     LL_DMA_CHANNEL_2
 #define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH1_IRQ FuriHalInterruptIdDma2Ch1
 #define FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH1_DEF \
     FURI_HAL_RFID_RTF_PULL_OUT_DMA, FURI_HAL_RFID_RTF_PULL_OUT_DMA_CH1
@@ -837,7 +837,6 @@ static void furi_hal_rfid_rtf_pull_out_dma_isr(void* context) {
 }
 
 void furi_hal_rfid_rtf_pull_out_dma_start(size_t length) {
-
     //array pointers remain the same, but length changes so
     //reset DMA length (only possible when DMA channel is disabled
     //this also resets the DMA counter (the DMA length is the 'remaining counter'

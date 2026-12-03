@@ -466,9 +466,8 @@ static SubGhzProtocolStatus fiat_v1_encoder_transmit_captured(
     return SubGhzProtocolStatusOk;
 }
 
-SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v1, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
-    void* context,
-    FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v1, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)
+(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     furi_check(flipper_format);
     SubGhzProtocolEncoderFiatV1* instance = context;
@@ -531,7 +530,6 @@ SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(fiat_v1, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
     uint32_t type = FIAT_V1_DEFAULT_TE_VARIANT;
     fiat_v1_encoder_read_fields(flipper_format, &serial, &button, &control, &type);
     if(!have_raw) {
-
         key_serial = serial;
         key_control = control;
         if(fiat_v1_button_valid((uint8_t)key_button) == false) {
@@ -1830,9 +1828,8 @@ static bool subghz_protocol_encoder_hitag2_get_upload(SubGhzProtocolEncoderHitag
     return true;
 }
 
-SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(hitag2, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
-    void* context,
-    FlipperFormat* flipper_format) {
+SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(hitag2, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)
+(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolEncoderHitag2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -1856,8 +1853,8 @@ SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(hitag2, SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP)(
         uint32_t replay_flag = 0U;
         flipper_format_rewind(flipper_format);
         (void)flipper_format_read_uint32(flipper_format, "Replay", &replay_flag, 1U);
-        const bool replay_captured =
-            subghz_block_generic_global.hitag2_replay_only || replay_flag != 0U;
+        const bool replay_captured = subghz_block_generic_global.hitag2_replay_only ||
+                                     replay_flag != 0U;
 
         if(!replay_captured) {
             (void)renault_v1_apply_stored_secret(flipper_format);

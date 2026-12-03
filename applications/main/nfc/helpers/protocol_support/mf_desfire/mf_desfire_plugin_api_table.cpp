@@ -3,7 +3,9 @@
 
 #include "mf_desfire_plugin_api_table_i.h"
 
-static_assert(!has_hash_collisions(mf_desfire_plugin_api_table), "Detected API method hash collision!");
+static_assert(
+    !has_hash_collisions(mf_desfire_plugin_api_table),
+    "Detected API method hash collision!");
 
 constexpr HashtableApiInterface mf_desfire_plugin_api_interface{
     {

@@ -64,11 +64,15 @@ void hitag_build_menu(HitagApp* app, HitagMenuLevel level) {
     case MLDebug:
         submenu_set_header(sm, "Debug");
         snprintf(
-            app->debug_label, sizeof(app->debug_label), "Traces: %s",
+            app->debug_label,
+            sizeof(app->debug_label),
+            "Traces: %s",
             app->debug_traces ? "on" : "off");
         submenu_add_item(sm, app->debug_label, HitagMenuDebugTraces, hitag_submenu_cb, app);
         snprintf(
-            app->lean_label, sizeof(app->lean_label), "Lean logs: %s",
+            app->lean_label,
+            sizeof(app->lean_label),
+            "Lean logs: %s",
             app->emu_lean ? "on" : "off");
         submenu_add_item(sm, app->lean_label, HitagMenuLeanLogs, hitag_submenu_cb, app);
         break;

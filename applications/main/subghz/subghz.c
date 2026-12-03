@@ -130,14 +130,18 @@ void subghz_ensure_transmitter(SubGhz* subghz) {
     if(subghz->subghz_transmitter) return;
     subghz->subghz_transmitter = subghz_view_transmitter_alloc();
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdTransmitter, subghz_view_transmitter_get_view(subghz->subghz_transmitter));
+        subghz->view_dispatcher,
+        SubGhzViewIdTransmitter,
+        subghz_view_transmitter_get_view(subghz->subghz_transmitter));
 }
 
 void subghz_ensure_read_raw(SubGhz* subghz) {
     if(subghz->subghz_read_raw) return;
     subghz->subghz_read_raw = subghz_read_raw_alloc(!subghz->history);
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdReadRAW, subghz_read_raw_get_view(subghz->subghz_read_raw));
+        subghz->view_dispatcher,
+        SubGhzViewIdReadRAW,
+        subghz_read_raw_get_view(subghz->subghz_read_raw));
 }
 
 void subghz_ensure_byte_input(SubGhz* subghz) {
@@ -151,7 +155,9 @@ void subghz_ensure_number_input(SubGhz* subghz) {
     if(subghz->number_input) return;
     subghz->number_input = number_input_alloc();
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdNumberInput, number_input_get_view(subghz->number_input));
+        subghz->view_dispatcher,
+        SubGhzViewIdNumberInput,
+        number_input_get_view(subghz->number_input));
 }
 
 void subghz_ensure_text_input(SubGhz* subghz) {
@@ -165,21 +171,27 @@ void subghz_ensure_honda_seq(SubGhz* subghz) {
     if(subghz->subghz_honda_seq) return;
     subghz->subghz_honda_seq = subghz_view_honda_seq_alloc();
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdHondaSeq, subghz_view_honda_seq_get_view(subghz->subghz_honda_seq));
+        subghz->view_dispatcher,
+        SubGhzViewIdHondaSeq,
+        subghz_view_honda_seq_get_view(subghz->subghz_honda_seq));
 }
 
 void subghz_ensure_variable_item_list(SubGhz* subghz) {
     if(subghz->variable_item_list) return;
     subghz->variable_item_list = variable_item_list_alloc();
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdVariableItemList, variable_item_list_get_view(subghz->variable_item_list));
+        subghz->view_dispatcher,
+        SubGhzViewIdVariableItemList,
+        variable_item_list_get_view(subghz->variable_item_list));
 }
 
 void subghz_ensure_protocol_list(SubGhz* subghz) {
     if(subghz->protocol_list) return;
     subghz->protocol_list = variable_item_list_alloc();
     view_dispatcher_add_view(
-        subghz->view_dispatcher, SubGhzViewIdProtocolList, variable_item_list_get_view(subghz->protocol_list));
+        subghz->view_dispatcher,
+        SubGhzViewIdProtocolList,
+        variable_item_list_get_view(subghz->protocol_list));
 }
 
 SubGhz* subghz_alloc(bool alloc_for_tx_only) {
@@ -349,7 +361,6 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
         // Custom Widget
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdWidget);
         widget_free(subghz->widget);
-
     }
     //Dialog
     furi_record_close(RECORD_DIALOGS);

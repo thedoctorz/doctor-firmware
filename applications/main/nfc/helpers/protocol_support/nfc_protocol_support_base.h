@@ -247,8 +247,8 @@ typedef struct NfcProtocolSupportPlugin {
 } NfcProtocolSupportPlugin;
 
 /** A generic scene slot that does nothing (used by emulate-only builds). */
-#define NFC_PROTOCOL_SUPPORT_SCENE_EMPTY                         \
-    {                                                            \
+#define NFC_PROTOCOL_SUPPORT_SCENE_EMPTY                        \
+    {                                                           \
         .on_enter = nfc_protocol_support_common_on_enter_empty, \
         .on_event = nfc_protocol_support_common_on_event_empty, \
     }
@@ -280,7 +280,7 @@ typedef struct NfcProtocolSupportPlugin {
  * @param protocol identifier of the protocol this plugin implements.
  * @param protocol_vtable pointer to an NfcProtocolVtable, or NULL for none.
  */
-#define NFC_PROTOCOL_SUPPORT_PLUGIN_EX(name, protocol, protocol_vtable)          \
+#define NFC_PROTOCOL_SUPPORT_PLUGIN_EX(name, protocol, protocol_vtable) \
     NFC_PROTOCOL_SUPPORT_PLUGIN_API(name, protocol, protocol_vtable, NULL)
 
 /**
@@ -299,13 +299,13 @@ typedef struct NfcProtocolSupportPlugin {
         plugin_api,                                                                  \
         NFC_PROTOCOL_SUPPORT_PLUGIN_BUILD,                                           \
     };                                                                               \
-                                                                                 \
-    static const FlipperAppPluginDescriptor plugin_descriptor_##name = {         \
-        .appid = NFC_PROTOCOL_SUPPORT_PLUGIN_APP_ID,                             \
-        .ep_api_version = NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION,               \
-        .entry_point = &nfc_protocol_support_##name##_desc,                      \
-    };                                                                           \
-                                                                                 \
-    const FlipperAppPluginDescriptor* nfc_##name##_ep(void) {                    \
-        return &plugin_descriptor_##name;                                        \
+                                                                                     \
+    static const FlipperAppPluginDescriptor plugin_descriptor_##name = {             \
+        .appid = NFC_PROTOCOL_SUPPORT_PLUGIN_APP_ID,                                 \
+        .ep_api_version = NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION,                   \
+        .entry_point = &nfc_protocol_support_##name##_desc,                          \
+    };                                                                               \
+                                                                                     \
+    const FlipperAppPluginDescriptor* nfc_##name##_ep(void) {                        \
+        return &plugin_descriptor_##name;                                            \
     }

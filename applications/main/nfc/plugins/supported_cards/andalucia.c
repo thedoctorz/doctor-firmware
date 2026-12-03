@@ -87,7 +87,8 @@ static bool andalucia_parse(const NfcDevice* device, FuriString* parsed_data) {
 
     do {
         // Verify key
-        MfClassicSectorTrailer* sec_tr = mf_classic_get_sector_trailer_by_sector(data, andalucia_sector);
+        MfClassicSectorTrailer* sec_tr =
+            mf_classic_get_sector_trailer_by_sector(data, andalucia_sector);
         uint64_t key = bit_lib_bytes_to_num_be(sec_tr->key_a.data, 6);
         if(key != andalucia_key) return false;
 
@@ -103,8 +104,7 @@ static bool andalucia_parse(const NfcDevice* device, FuriString* parsed_data) {
 
         double eur = (balance / 2) / 100.0f;
 
-        furi_string_printf(
-            parsed_data, "\e#Andalucia\nBalance: %.2f euros.", eur);
+        furi_string_printf(parsed_data, "\e#Andalucia\nBalance: %.2f euros.", eur);
 
         parsed = true;
     } while(false);

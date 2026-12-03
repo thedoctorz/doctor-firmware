@@ -70,7 +70,9 @@ static const NfcProtocolSupportPlugin*
         [NfcProtocolBuildSync] = "_sync",
     };
     FuriString* path = furi_string_alloc_printf(
-        APP_ASSETS_PATH("plugins/nfc_%s%s.fal"), protocol_name, suffixes[instance->build[protocol]]);
+        APP_ASSETS_PATH("plugins/nfc_%s%s.fal"),
+        protocol_name,
+        suffixes[instance->build[protocol]]);
 
     // Two attempts: the second one after handing back the memory held by
     // protocols nothing is using any more.
@@ -83,7 +85,8 @@ static const NfcProtocolSupportPlugin*
         // Done inside the loop: the reclaim above may have unloaded it.
         NfcProtocol parent = nfc_protocol_get_parent(protocol);
         if(parent != NfcProtocolInvalid && nfc_protocol_registry_get_device(parent) == NULL) {
-            FURI_LOG_E(TAG, "%s: parent %s unavailable", protocol_name, nfc_protocol_get_name(parent));
+            FURI_LOG_E(
+                TAG, "%s: parent %s unavailable", protocol_name, nfc_protocol_get_name(parent));
             break;
         }
 
@@ -278,7 +281,8 @@ bool nfc_protocol_loader_load_scan_pack(NfcProtocolLoader* instance) {
         NFC_SCAN_PLUGIN_API_VERSION,
         nfc_api_resolver_get(instance->api_resolver));
 
-    if(plugin_manager_load_single(instance->scan_manager, APP_ASSETS_PATH("plugins/nfc_scan.fal")) !=
+    if(plugin_manager_load_single(
+           instance->scan_manager, APP_ASSETS_PATH("plugins/nfc_scan.fal")) !=
        PluginManagerErrorNone) {
         FURI_LOG_E(TAG, "Failed to load scan pack, free %zu", memmgr_get_free_heap());
         plugin_manager_free(instance->scan_manager);

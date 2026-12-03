@@ -4,9 +4,9 @@
 
 // Bit-reversal helpers (proxmark3 common/commonutil.h), used to feed key/serial/iv in the
 // bit order the cipher expects.
-#define HT2_REV8(x)                                                                      \
-    ((((x) >> 7) & 1) + ((((x) >> 6) & 1) << 1) + ((((x) >> 5) & 1) << 2) +              \
-     ((((x) >> 4) & 1) << 3) + ((((x) >> 3) & 1) << 4) + ((((x) >> 2) & 1) << 5) +       \
+#define HT2_REV8(x)                                                                \
+    ((((x) >> 7) & 1) + ((((x) >> 6) & 1) << 1) + ((((x) >> 5) & 1) << 2) +        \
+     ((((x) >> 4) & 1) << 3) + ((((x) >> 3) & 1) << 4) + ((((x) >> 2) & 1) << 5) + \
      ((((x) >> 1) & 1) << 6) + (((x) & 1) << 7))
 #define HT2_REV16(x) (HT2_REV8(x) + (HT2_REV8((x) >> 8) << 8))
 #define HT2_REV32(x) (HT2_REV16(x) + ((uint32_t)HT2_REV16((x) >> 16) << 16))

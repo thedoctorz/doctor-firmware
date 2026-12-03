@@ -29,9 +29,15 @@ void subghz_view_transmitter_add_data_to_show(
     const char* frequency_str,
     const char* preset_str,
     bool show_button);
-    
-void subghz_view_transmitter_set_replay_mode(SubGhzViewTransmitter* instance, bool enabled, bool busy);
-void subghz_view_transmitter_set_sequence_mode(SubGhzViewTransmitter* instance, bool enabled, bool busy);
+
+void subghz_view_transmitter_set_replay_mode(
+    SubGhzViewTransmitter* instance,
+    bool enabled,
+    bool busy);
+void subghz_view_transmitter_set_sequence_mode(
+    SubGhzViewTransmitter* instance,
+    bool enabled,
+    bool busy);
 void subghz_view_transmitter_set_sequence_commands(
     SubGhzViewTransmitter* instance,
     const uint8_t* commands,

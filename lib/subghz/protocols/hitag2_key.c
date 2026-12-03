@@ -756,7 +756,8 @@ bool renault_v1_flipper_accept_hitag2_key(FlipperFormat* flipper_format, const u
             if(flipper_format_insert_or_update_hex(
                    flipper_format, HITAG2_HELL_KEY_FIELD, existing.key, 6U)) {
                 hitag2_flipper_u32(flipper_format, HITAG2_HELL_EPOCH_FIELD, ex_epoch & 0x3FFFFUL);
-                if(ex_epoch != (existing.epoch & 0x3FFFFUL)) hitag2_key_db_save_epoch(uid, ex_epoch);
+                if(ex_epoch != (existing.epoch & 0x3FFFFUL))
+                    hitag2_key_db_save_epoch(uid, ex_epoch);
                 return true;
             }
         }
@@ -825,7 +826,8 @@ static bool hitag2_epoch_gather(FlipperFormat* ff, Hitag2EpochState* state) {
             anchor = record.epoch & 0x3FFFFUL;
         }
         bool nonzero = false;
-        for(size_t i = 0; i < sizeof(key); i++) nonzero |= key[i] != 0U;
+        for(size_t i = 0; i < sizeof(key); i++)
+            nonzero |= key[i] != 0U;
         if(!nonzero) return false;
     } else {
         return false;
@@ -873,9 +875,7 @@ bool hitag2_epoch_state_from_flipper_format(Hitag2EpochState* state, FlipperForm
     return true;
 }
 
-bool hitag2_epoch_patch_flipper_format_on_success(
-    FlipperFormat* ff,
-    const Hitag2EpochState* state) {
+bool hitag2_epoch_patch_flipper_format_on_success(FlipperFormat* ff, const Hitag2EpochState* state) {
     if(!ff || !state) return false;
     const uint32_t epoch = state->epoch & 0x3FFFFUL;
 

@@ -17,11 +17,11 @@
 
 #define TAG "PSA2ButtonProtocol"
 
-#define PSA_2BTN_TE          207U
-#define PSA_2BTN_FRAME_BITS  76U
+#define PSA_2BTN_TE           207U
+#define PSA_2BTN_FRAME_BITS   76U
 #define PSA_2BTN_WHOLE_HALVES (2U + 2U * PSA_2BTN_FRAME_BITS) // 154
-#define PSA_2BTN_END_MIN     2000U
-#define PSA_2BTN_END_MAX     3300U
+#define PSA_2BTN_END_MIN      2000U
+#define PSA_2BTN_END_MAX      3300U
 
 /* Transmit: the pause before a frame, the closing carrier, the wake-up carrier, copies per press. */
 #define PSA_2BTN_PAUSE_US  6900U
@@ -30,8 +30,8 @@
 #define PSA_2BTN_TX_COPIES 3U
 
 /* Burst reader buffers: a frame is ~154 half bits, i.e. up to ~155 merged pulses. */
-#define PSA_2BTN_MAX_PULSES 220U
-#define PSA_2BTN_MAX_HALVES 176U
+#define PSA_2BTN_MAX_PULSES      220U
+#define PSA_2BTN_MAX_HALVES      176U
 #define PSA_2BTN_UPLOAD_CAPACITY 512U
 
 static const SubGhzBlockConst subghz_protocol_psa_2button_const = {
@@ -174,7 +174,8 @@ static uint8_t psa_2btn_check_byte(const uint8_t pt[8]) {
     for(size_t i = 0; i < 6; i++) {
         sum = (uint8_t)(sum + pt[i]);
     }
-    uint8_t h = (uint8_t)(((uint8_t)(pt[3] << 3)) ^ (uint8_t)(((uint8_t)(0U - (sum >> 2))) & 0x3FU));
+    uint8_t h =
+        (uint8_t)(((uint8_t)(pt[3] << 3)) ^ (uint8_t)(((uint8_t)(0U - (sum >> 2))) & 0x3FU));
     return h == 0U ? 0xFFU : h;
 }
 
@@ -317,8 +318,7 @@ void* subghz_protocol_encoder_psa_2button_alloc(SubGhzEnvironment* environment) 
     return instance;
 }
 
-static size_t
-    psa_2btn_emit(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
+static size_t psa_2btn_emit(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
     if(i > 0 && level_duration_get_level(up[i - 1]) == level) {
         uint32_t prev = level_duration_get_duration(up[i - 1]);
         up[i - 1] = level_duration_make(level, prev + us);
@@ -330,12 +330,8 @@ static size_t
 
 /* One frame: the pause, the half bit of carrier, the 76 Manchester bits (header, button, code;
  * carrier-then-pause is a 1), the 2.5 ms closing carrier. */
-static size_t psa_2btn_emit_frame(
-    LevelDuration* up,
-    size_t index,
-    size_t cap,
-    uint16_t extra,
-    uint64_t code) {
+static size_t
+    psa_2btn_emit_frame(LevelDuration* up, size_t index, size_t cap, uint16_t extra, uint64_t code) {
     index = psa_2btn_emit(up, index, cap, false, PSA_2BTN_PAUSE_US);
     index = psa_2btn_emit(up, index, cap, true, PSA_2BTN_TE);
     for(int i = 11; i >= 0; i--) {
@@ -352,7 +348,8 @@ static size_t psa_2btn_emit_frame(
     return index;
 }
 
-static void subghz_protocol_encoder_psa_2button_get_upload(SubGhzProtocolEncoderPsa2Btn* instance) {
+static void
+    subghz_protocol_encoder_psa_2button_get_upload(SubGhzProtocolEncoderPsa2Btn* instance) {
     furi_check(instance);
     LevelDuration* up = instance->encoder.upload;
     uint16_t extra = (uint16_t)(((uint16_t)instance->serial << 4U) | (instance->btn & 0x0FU));
@@ -669,9 +666,8 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_2button_serialize(
     return ret;
 }
 
-SubGhzProtocolStatus subghz_protocol_decoder_psa_2button_deserialize(
-    void* context,
-    FlipperFormat* flipper_format) {
+SubGhzProtocolStatus
+    subghz_protocol_decoder_psa_2button_deserialize(void* context, FlipperFormat* flipper_format) {
     furi_check(context);
     SubGhzProtocolDecoderPsa2Btn* instance = context;
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(

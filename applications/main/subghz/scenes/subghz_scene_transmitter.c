@@ -28,7 +28,8 @@ static void subghz_scene_transmitter_configure_button_map(FlipperFormat* ff) {
         subghz_scene_transmitter_read_uint32(ff, "Type", &type);
         subghz_scene_transmitter_read_uint32(ff, "Rolling", &rolling);
         subghz_scene_transmitter_read_uint32(ff, "JLR", &jlr);
-        const char* map_name = jlr ? SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME : furi_string_get_cstr(protocol);
+        const char* map_name = jlr ? SUBGHZ_PROTOCOL_FORD_V1_JLR_NAME :
+                                     furi_string_get_cstr(protocol);
         subghz_custom_btn_configure_map(
             map_name,
             type,
@@ -84,7 +85,8 @@ static void subghz_scene_transmitter_rebuild_sequence_summary(SubGhz* subghz, Fl
         (unsigned long)serial,
         c0,
         cl);
-    for(uint32_t i = 0; i < count; i++) subghz->honda_review.commands[i] = frames[17U * i + 8U];
+    for(uint32_t i = 0; i < count; i++)
+        subghz->honda_review.commands[i] = frames[17U * i + 8U];
     subghz->honda_review.command_count = (uint8_t)count;
 }
 
@@ -108,9 +110,9 @@ bool subghz_scene_transmitter_update_data_show(void* context) {
     SubGhzProtocolDecoderBase* decoder = subghz_txrx_get_decoder(subghz->txrx);
 
     const bool honda = decoder && !strcmp(decoder->protocol->name, "Honda Rollback");
-    const bool sequence = honda && (subghz->honda_review.sequence ||
-                                    subghz_scene_transmitter_has_sequence(
-                                        subghz_txrx_get_fff_data(subghz->txrx)));
+    const bool sequence =
+        honda && (subghz->honda_review.sequence ||
+                  subghz_scene_transmitter_has_sequence(subghz_txrx_get_fff_data(subghz->txrx)));
     const bool busy = subghz->state_notifications == SubGhzNotificationStateTx;
     subghz_view_transmitter_set_replay_mode(subghz->subghz_transmitter, honda && !sequence, busy);
     subghz_view_transmitter_set_sequence_mode(subghz->subghz_transmitter, sequence, busy);
@@ -190,8 +192,8 @@ bool subghz_scene_transmitter_on_event(void* context, SceneManagerEvent event) {
             subghz->state_notifications = SubGhzNotificationStateIDLE;
             subghz_block_generic_global.endless_tx = true;
             FlipperFormat* ff = subghz_txrx_get_fff_data(subghz->txrx);
-            const bool sequence =
-                honda && (subghz->honda_review.sequence || subghz_scene_transmitter_has_sequence(ff));
+            const bool sequence = honda && (subghz->honda_review.sequence ||
+                                            subghz_scene_transmitter_has_sequence(ff));
             if(!subghz_block_generic_global.hitag2_replay_only &&
                (fiat_v1_flipper_needs_hitag2_key(ff) || renault_v1_flipper_needs_hitag2_key(ff))) {
                 subghz_block_generic_global.endless_tx = false;
@@ -231,8 +233,9 @@ bool subghz_scene_transmitter_on_event(void* context, SceneManagerEvent event) {
             //redraw either way - TX start is also where a lost module is noticed
             subghz_scene_transmitter_update_data_show(subghz);
             return true;
-        } else if(event.event == SubGhzCustomEventSceneFiatV1KeyTxStart ||
-                  event.event == SubGhzCustomEventSceneJlrKeyTxStart) {
+        } else if(
+            event.event == SubGhzCustomEventSceneFiatV1KeyTxStart ||
+            event.event == SubGhzCustomEventSceneJlrKeyTxStart) {
             view_dispatcher_send_custom_event(
                 subghz->view_dispatcher, SubGhzCustomEventViewTransmitterSendStart);
             return true;

@@ -57,8 +57,7 @@ NfcApp* nfc_app_alloc(void) {
 
     // Must be installed before anything asks lib/nfc for a protocol, so that
     // protocols living in plugins can be pulled in on first use.
-    instance->protocol_loader =
-        nfc_protocol_loader_alloc(instance->api_resolver);
+    instance->protocol_loader = nfc_protocol_loader_alloc(instance->api_resolver);
 
     instance->detected_protocols = nfc_detected_protocols_alloc();
     instance->nfc_supported_cards = nfc_supported_cards_alloc(instance->api_resolver);

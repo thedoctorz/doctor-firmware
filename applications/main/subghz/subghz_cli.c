@@ -998,9 +998,8 @@ void subghz_cli_command_tx_from_file(PipeSide* pipe, FuriString* args, void* con
                 status = subghz_transmitter_deserialize(transmitter, fff_data_file);
                 if(status != SubGhzProtocolStatusOk) {
                     if(status == SubGhzProtocolStatusErrorEncoderUnavailable) {
-                        printf(
-                            "subghz tx_from_file: Encoder unavailable. "
-                            "Check SD card and firmware resources.\r\n");
+                        printf("subghz tx_from_file: Encoder unavailable. "
+                               "Check SD card and firmware resources.\r\n");
                     } else if(status == SubGhzProtocolStatusErrorEncoderNoMemory) {
                         printf("subghz tx_from_file: Not enough memory for transmission.\r\n");
                     } else {

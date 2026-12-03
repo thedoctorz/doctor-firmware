@@ -4,8 +4,8 @@
 
 #define SUBGHZ_ENCODER_PLUGIN_API_VERSION 2
 
-#define SUBGHZ_ENCODER_PLUGIN_MIN_FREE  (20 * 1024)
-#define SUBGHZ_ENCODER_PLUGIN_MIN_BLOCK (8 * 1024)
+#define SUBGHZ_ENCODER_PLUGIN_MIN_FREE   (20 * 1024)
+#define SUBGHZ_ENCODER_PLUGIN_MIN_BLOCK  (8 * 1024)
 #define SUBGHZ_ENCODER_PLUGIN_EXTRA_HEAP (4 * 1024)
 
 typedef struct {
@@ -15,10 +15,8 @@ typedef struct {
 } SubGhzEncoderPluginHost;
 
 typedef struct {
-    SubGhzProtocolStatus (*deserialize)(
-        void* context,
-        FlipperFormat* format,
-        const SubGhzEncoderPluginHost* host);
+    SubGhzProtocolStatus (
+        *deserialize)(void* context, FlipperFormat* format, const SubGhzEncoderPluginHost* host);
 } SubGhzEncoderPlugin;
 
 SubGhzProtocolStatus subghz_encoder_plugin_deserialize(
@@ -32,12 +30,12 @@ SubGhzProtocolStatus subghz_encoder_plugin_deserialize(
 #define SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(protocol, extra) \
     SubGhzProtocolStatus subghz_protocol_encoder_##protocol##_deserialize
 #else
-#define SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(protocol, extra)                                  \
-    SubGhzProtocolStatus subghz_protocol_encoder_##protocol##_deserialize(                   \
-        void* context, FlipperFormat* format) {                                              \
-        return subghz_encoder_plugin_deserialize(                                           \
-            #protocol "_encoder", context, format, extra, NULL);                            \
-    }                                                                                       \
+#define SUBGHZ_EXTERNAL_ENCODER_WITH_HEAP(protocol, extra)                 \
+    SubGhzProtocolStatus subghz_protocol_encoder_##protocol##_deserialize( \
+        void* context, FlipperFormat* format) {                            \
+        return subghz_encoder_plugin_deserialize(                          \
+            #protocol "_encoder", context, format, extra, NULL);           \
+    }                                                                      \
     static SubGhzProtocolStatus __attribute__((unused)) protocol##_encoder_deserialize_impl
 #endif
 

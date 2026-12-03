@@ -62,7 +62,6 @@ bool hitags_page_writable(const uint8_t* pageData, uint8_t page) {
     return true;
 }
 
-
 // Hitag S plain-mode read FSM (self-contained; reuses the shared BPLM encoder + decoder + the
 // proven Hitag1 SELECT/CRC idiom read-only, touches neither the Hitag2 nor the Hitag1 thread):
 //   state 0 UID_REQ  -> send UID_REQ_ADV2 (11000), decode the Manchester UID reply -> page 0.
@@ -177,7 +176,14 @@ int32_t hitags_worker_read_thread(void* thread_context) {
                 }
                 index += tmp_size;
                 hitag_worker_decoder_feed(
-                    pulse, duration, memBlock, &bits, &halfBit, &finished, currentProtocol, startBits);
+                    pulse,
+                    duration,
+                    memBlock,
+                    &bits,
+                    &halfBit,
+                    &finished,
+                    currentProtocol,
+                    startBits);
                 if(finished) {
                     if(bits > worker->read_best_bits) worker->read_best_bits = bits;
                     if(bits > 0)
@@ -273,7 +279,8 @@ int32_t hitags_worker_read_thread(void* thread_context) {
         uint32_t flags = furi_event_flag_get(worker->events);
         if(FURI_BIT(flags, HitagWorkerSignalStop)) break;
         if(FURI_BIT(flags, HitagWorkerSignalHalfTransfer))
-            hitag_worker_yield_dma_buffer_BPLM(dataCMD, backupCMD, dataDMA, 0, DMA_BUFFER_SIZE / 2);
+            hitag_worker_yield_dma_buffer_BPLM(
+                dataCMD, backupCMD, dataDMA, 0, DMA_BUFFER_SIZE / 2);
         if(FURI_BIT(flags, HitagWorkerSignalTransferComplete))
             hitag_worker_yield_dma_buffer_BPLM(
                 dataCMD, backupCMD, dataDMA, DMA_BUFFER_SIZE / 2, DMA_BUFFER_SIZE / 2);

@@ -219,10 +219,10 @@ static bool psa_te_is_fast(uint32_t te) {
     return psa_te_nominal(te) == PSA_TE_FAST;
 }
 
-#define PSA_BUFFER_SIZE 48
+#define PSA_BUFFER_SIZE     48
 #define PSA_UPLOAD_CAPACITY 560U
-#define TEA_DELTA               0x9E3779B9U
-#define TEA_ROUNDS              32
+#define TEA_DELTA           0x9E3779B9U
+#define TEA_ROUNDS          32
 
 typedef struct {
     uint32_t s0[TEA_ROUNDS];
@@ -600,23 +600,15 @@ static void psa_build_buffer_bf2(
     }
 }
 
-static size_t psa_emit_level(
-    LevelDuration* upload,
-    size_t index,
-    size_t cap,
-    bool level,
-    uint32_t us) {
+static size_t
+    psa_emit_level(LevelDuration* upload, size_t index, size_t cap, bool level, uint32_t us) {
     if(index >= cap) return index;
     upload[index++] = level_duration_make(level, us);
     return index;
 }
 
-static size_t psa_emit_bit(
-    LevelDuration* upload,
-    size_t index,
-    size_t cap,
-    bool bit,
-    uint32_t te) {
+static size_t
+    psa_emit_bit(LevelDuration* upload, size_t index, size_t cap, bool bit, uint32_t te) {
     if(bit) {
         index = psa_emit_level(upload, index, cap, true, te);
         index = psa_emit_level(upload, index, cap, false, te);
@@ -713,8 +705,8 @@ static void psa_encoder_build_upload(SubGhzProtocolEncoderPSA* instance) {
 
 void* subghz_protocol_encoder_psa_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    const size_t bytes = sizeof(SubGhzProtocolEncoderPSA) +
-                         PSA_UPLOAD_CAPACITY * sizeof(LevelDuration);
+    const size_t bytes =
+        sizeof(SubGhzProtocolEncoderPSA) + PSA_UPLOAD_CAPACITY * sizeof(LevelDuration);
     furi_kernel_lock();
     if(memmgr_heap_get_max_free_block() < bytes + 16) {
         furi_kernel_unlock();
@@ -807,7 +799,8 @@ static SubGhzProtocolStatus psa_encoder_deserialize(
     instance->mode = (instance->type == 0x36) ? 0x36 : 0x23;
     uint32_t bf_alg = 1;
     flipper_format_rewind(flipper_format);
-    if(flipper_format_read_uint32(flipper_format, "Bf", &bf_alg, 1) && (bf_alg == 1 || bf_alg == 2)) {
+    if(flipper_format_read_uint32(flipper_format, "Bf", &bf_alg, 1) &&
+       (bf_alg == 1 || bf_alg == 2)) {
         instance->bf_alg = (uint8_t)bf_alg;
     } else {
         instance->bf_alg = 1;
@@ -1544,7 +1537,7 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
         }
         if(instance->pattern_counter > 15) {
             instance->state = instance->state == PSADecoderState1 ? PSADecoderState2 :
-                                                                  PSADecoderState4;
+                                                                    PSADecoderState4;
             instance->timing_short = instance->timing_samples ?
                                          instance->timing_sum / instance->timing_samples :
                                          nominal;
@@ -1618,7 +1611,7 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
 uint8_t subghz_protocol_decoder_psa_get_hash_data(void* context) {
     furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
-        uint64_t key1 = ((uint64_t)instance->key1_high << 32) | instance->key1_low;
+    uint64_t key1 = ((uint64_t)instance->key1_high << 32) | instance->key1_low;
     uint16_t key2 = (uint16_t)instance->key2_low;
     uint8_t hash = (uint8_t)(key2 ^ (key2 >> 8));
     for(size_t i = 0; i < sizeof(key1); i++) {
@@ -1731,23 +1724,23 @@ SubGhzProtocolStatus
 }
 
 static const char* const psa_button_names[0x11] = {
-    "Lock",    // 0x00
-    "Unlock",  // 0x01
-    "Trunk",   // 0x02
-    "??",      // 0x03
-    "Lock2",   // 0x04
+    "Lock", // 0x00
+    "Unlock", // 0x01
+    "Trunk", // 0x02
+    "??", // 0x03
+    "Lock2", // 0x04
     "Unlock2", // 0x05
-    "Trunk2",  // 0x06
-    "??",      // 0x07
+    "Trunk2", // 0x06
+    "??", // 0x07
     "Unlock3", // 0x08
-    "??",      // 0x09
-    "??",      // 0x0A
-    "??",      // 0x0B
-    "??",      // 0x0C
-    "??",      // 0x0D
-    "??",      // 0x0E
-    "??",      // 0x0F
-    "Trunk3",  // 0x10
+    "??", // 0x09
+    "??", // 0x0A
+    "??", // 0x0B
+    "??", // 0x0C
+    "??", // 0x0D
+    "??", // 0x0E
+    "??", // 0x0F
+    "Trunk3", // 0x10
 };
 
 static const char* psa_button_name(uint8_t code) {

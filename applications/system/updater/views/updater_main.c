@@ -134,15 +134,7 @@ static void updater_main_draw_callback(Canvas* canvas, void* _model) {
         }
 
         elements_text_box(
-            canvas,
-            58,
-            33,
-            status_box_width,
-            31,
-            AlignCenter,
-            AlignCenter,
-            status,
-            true);
+            canvas, 58, 33, status_box_width, 31, AlignCenter, AlignCenter, status, true);
     }
 }
 

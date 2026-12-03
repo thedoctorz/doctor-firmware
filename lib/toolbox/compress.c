@@ -37,7 +37,9 @@ typedef struct {
     uint16_t compressed_buff_size;
 } CompressHeader;
 
-_Static_assert(sizeof(CompressHeader) == COMPRESS_ICON_HEADER_SIZE, "Incorrect CompressHeader size");
+_Static_assert(
+    sizeof(CompressHeader) == COMPRESS_ICON_HEADER_SIZE,
+    "Incorrect CompressHeader size");
 
 struct CompressIcon {
     heatshrink_decoder* decoder;
@@ -83,14 +85,13 @@ void compress_icon_decode(CompressIcon* instance, const uint8_t* icon_data, uint
     if(icon_data[0]) {
         const size_t encoded_size = compress_icon_get_encoded_size(icon_data, 0);
         size_t decoded_size = 0;
-        bool decoded = encoded_size > sizeof(CompressHeader) &&
-                       compress_decode_internal(
-                           instance->decoder,
-                           icon_data,
-                           encoded_size,
-                           instance->buffer,
-                           instance->buffer_size,
-                           &decoded_size);
+        bool decoded = encoded_size > sizeof(CompressHeader) && compress_decode_internal(
+                                                                    instance->decoder,
+                                                                    icon_data,
+                                                                    encoded_size,
+                                                                    instance->buffer,
+                                                                    instance->buffer_size,
+                                                                    &decoded_size);
         if(!decoded) {
             memset(instance->buffer, 0, instance->buffer_size);
         }

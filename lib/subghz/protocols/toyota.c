@@ -13,25 +13,25 @@
 
 #define TAG "SubGhzProtocolToyota"
 
-#define TOYOTA_PAYLOAD_BYTES     12U
-#define TOYOTA_FRAME_BYTES       15U
-#define TOYOTA_COUNT_BIT         (TOYOTA_PAYLOAD_BYTES * 8U)
-#define TOYOTA_FRAME_BITS        (TOYOTA_FRAME_BYTES * 8U)
-#define TOYOTA_REPEAT_BYTES      3U
-#define TOYOTA_BURST_COUNT       10U
-#define TOYOTA_UPLOAD_MAX        4096U
-#define TOYOTA_PRESS_GAP_US      20000U
-#define TOYOTA_FOB_PHASE         3U
-#define TOYOTA_TICK_US           32U
-#define TOYOTA_SHORT_TICK_MIN    18U
-#define TOYOTA_SHORT_TICK_MAX    29U
-#define TOYOTA_LONG_TICK_MIN     39U
-#define TOYOTA_LONG_TICK_MAX     57U
-#define TOYOTA_MASK_STRIDE       16U
-#define TOYOTA_ESTIMA_XOR        0x05U
-#define TOYOTA_RETOUCH_XOR       0x09U
-#define TOYOTA_BASE_BUTTON       0xD1U
-#define TOYOTA_PROTOCOL_TYPE     31U
+#define TOYOTA_PAYLOAD_BYTES  12U
+#define TOYOTA_FRAME_BYTES    15U
+#define TOYOTA_COUNT_BIT      (TOYOTA_PAYLOAD_BYTES * 8U)
+#define TOYOTA_FRAME_BITS     (TOYOTA_FRAME_BYTES * 8U)
+#define TOYOTA_REPEAT_BYTES   3U
+#define TOYOTA_BURST_COUNT    10U
+#define TOYOTA_UPLOAD_MAX     4096U
+#define TOYOTA_PRESS_GAP_US   20000U
+#define TOYOTA_FOB_PHASE      3U
+#define TOYOTA_TICK_US        32U
+#define TOYOTA_SHORT_TICK_MIN 18U
+#define TOYOTA_SHORT_TICK_MAX 29U
+#define TOYOTA_LONG_TICK_MIN  39U
+#define TOYOTA_LONG_TICK_MAX  57U
+#define TOYOTA_MASK_STRIDE    16U
+#define TOYOTA_ESTIMA_XOR     0x05U
+#define TOYOTA_RETOUCH_XOR    0x09U
+#define TOYOTA_BASE_BUTTON    0xD1U
+#define TOYOTA_PROTOCOL_TYPE  31U
 #define TOYOTA_US(count)                                                                     \
     ((uint32_t)((((uint32_t)(count) >> 8) & 0xFFU) * 254U +                                  \
                 (((((uint32_t)(count) & 0xFFU) != 0U) ? (((uint32_t)(count) & 0xFFU) - 1U) : \
@@ -225,7 +225,6 @@ static uint8_t toyota_button_from_payload(const uint8_t* payload) {
 }
 
 static bool toyota_button_change_valid(uint8_t previous, uint8_t button) {
-
     if(button >= 1U && button <= 3U) return true;
     if(toyota_button_is_estima(previous)) {
         return button == previous || button == (uint8_t)(previous ^ TOYOTA_ESTIMA_XOR);
@@ -235,7 +234,6 @@ static bool toyota_button_change_valid(uint8_t previous, uint8_t button) {
 }
 
 static bool toyota_change_button(uint8_t* key, uint8_t* copy, uint8_t previous, uint8_t button) {
-
     UNUSED(key);
     UNUSED(copy);
     return toyota_button_change_valid(previous, button);
@@ -637,7 +635,6 @@ void subghz_protocol_decoder_toyota_feed(void* context, bool level, uint32_t dur
                             toyota_merged_preamble(duration);
 
     if(!short_pulse && !long_pulse) {
-
         if(duration >= TOYOTA_PRESS_GAP_US) instance->have_reported = false;
         subghz_protocol_decoder_toyota_reset(instance);
         return;
@@ -647,7 +644,6 @@ void subghz_protocol_decoder_toyota_feed(void* context, bool level, uint32_t dur
         instance->short_pending = !instance->short_pending;
     } else {
         if(instance->short_pending) {
-
             if(!toyota_zero_prefix(instance)) subghz_protocol_decoder_toyota_reset(instance);
             instance->short_pending = false;
         }

@@ -19,9 +19,9 @@
 static MfClassicError mf_classic_poller_absent(void) {
     return MfClassicErrorNotPresent;
 }
-#define MF_CLASSIC_POLLER_SYNC(x, ret_type, args_type)                         \
-    sym_entry {                                                                \
-        .hash = elf_gnu_hash(#x),                                              \
+#define MF_CLASSIC_POLLER_SYNC(x, ret_type, args_type)                                         \
+    sym_entry {                                                                                \
+        .hash = elf_gnu_hash(#x),                                                              \
         .address = (uint32_t)(static_cast<MfClassicError (*)(void)>(mf_classic_poller_absent)) \
     }
 #else
@@ -30,11 +30,17 @@ static MfClassicError mf_classic_poller_absent(void) {
 
 static constexpr auto mf_classic_plugin_api_table = sort(create_array_t<sym_entry>(
     API_METHOD(mf_classic_alloc, MfClassicData*, (void)),
-    API_METHOD(mf_classic_block_to_value, bool, (const MfClassicBlock* block, int32_t* value, uint8_t* addr)),
-    API_METHOD(mf_classic_free, void, (MfClassicData* data)),
+    API_METHOD(
+        mf_classic_block_to_value,
+        bool,
+        (const MfClassicBlock* block, int32_t* value, uint8_t* addr)),
+    API_METHOD(mf_classic_free, void, (MfClassicData * data)),
     API_METHOD(mf_classic_get_first_block_num_of_sector, uint8_t, (uint8_t sector)),
     API_METHOD(mf_classic_get_sector_by_block, uint8_t, (uint8_t block)),
-    API_METHOD(mf_classic_get_sector_trailer_by_sector, MfClassicSectorTrailer*, (const MfClassicData* data, uint8_t sector_num)),
+    API_METHOD(
+        mf_classic_get_sector_trailer_by_sector,
+        MfClassicSectorTrailer*,
+        (const MfClassicData* data, uint8_t sector_num)),
     API_METHOD(mf_classic_get_sector_trailer_num_by_block, uint8_t, (uint8_t block)),
     API_METHOD(mf_classic_get_sector_trailer_num_by_sector, uint8_t, (uint8_t sector)),
     API_METHOD(mf_classic_get_total_block_num, uint16_t, (MfClassicType type)),
@@ -47,7 +53,27 @@ static constexpr auto mf_classic_plugin_api_table = sort(create_array_t<sym_entr
         bool,
         (const MfClassicData* data, uint8_t sector_num, MfClassicKeyType key_type)),
     API_METHOD(mf_classic_is_sector_read, bool, (const MfClassicData* data, uint8_t sector_num)),
-    MF_CLASSIC_POLLER_SYNC(mf_classic_poller_sync_auth, MfClassicError, (Nfc* nfc, uint8_t block_num, MfClassicKey* key, MfClassicKeyType key_type, MfClassicAuthContext* data)),
-    MF_CLASSIC_POLLER_SYNC(mf_classic_poller_sync_detect_type, MfClassicError, (Nfc* nfc, MfClassicType* type)),
-    MF_CLASSIC_POLLER_SYNC(mf_classic_poller_sync_read, MfClassicError, (Nfc* nfc, const MfClassicDeviceKeys* keys, MfClassicData* data)),
-    MF_CLASSIC_POLLER_SYNC(mf_classic_poller_sync_read_block, MfClassicError, (Nfc* nfc, uint8_t block_num, MfClassicKey* key, MfClassicKeyType key_type, MfClassicBlock* data))));
+    MF_CLASSIC_POLLER_SYNC(
+        mf_classic_poller_sync_auth,
+        MfClassicError,
+        (Nfc * nfc,
+         uint8_t block_num,
+         MfClassicKey* key,
+         MfClassicKeyType key_type,
+         MfClassicAuthContext* data)),
+    MF_CLASSIC_POLLER_SYNC(
+        mf_classic_poller_sync_detect_type,
+        MfClassicError,
+        (Nfc * nfc, MfClassicType* type)),
+    MF_CLASSIC_POLLER_SYNC(
+        mf_classic_poller_sync_read,
+        MfClassicError,
+        (Nfc * nfc, const MfClassicDeviceKeys* keys, MfClassicData* data)),
+    MF_CLASSIC_POLLER_SYNC(
+        mf_classic_poller_sync_read_block,
+        MfClassicError,
+        (Nfc * nfc,
+         uint8_t block_num,
+         MfClassicKey* key,
+         MfClassicKeyType key_type,
+         MfClassicBlock* data))));

@@ -6,7 +6,7 @@ static const uint32_t ht2_f4b = 0x6671; // 0110 0110 0111 0001
 static const uint32_t ht2_f5c = 0x7907287B; // 0111 1001 0000 0111 0010 1000 0111 1011
 
 // build a 4-bit index from four state bits
-#define i4(x, a, b, c, d)                                                          \
+#define i4(x, a, b, c, d)                                                              \
     ((uint32_t)((((x) >> (a)) & 1) + (((x) >> (b)) & 1) * 2 + (((x) >> (c)) & 1) * 4 + \
                 (((x) >> (d)) & 1) * 8))
 
@@ -32,9 +32,9 @@ uint64_t ht2_hitag2_init(const uint64_t key, const uint32_t serial, const uint32
 // advance the 48-bit LFSR one step and return one keystream bit
 static uint64_t ht2_hitag2_bit(uint64_t* state) {
     uint64_t x = *state;
-    x = (x >> 1) + ((((x >> 0) ^ (x >> 2) ^ (x >> 3) ^ (x >> 6) ^ (x >> 7) ^ (x >> 8) ^
-                      (x >> 16) ^ (x >> 22) ^ (x >> 23) ^ (x >> 26) ^ (x >> 30) ^ (x >> 41) ^
-                      (x >> 42) ^ (x >> 43) ^ (x >> 46) ^ (x >> 47)) &
+    x = (x >> 1) + ((((x >> 0) ^ (x >> 2) ^ (x >> 3) ^ (x >> 6) ^ (x >> 7) ^ (x >> 8) ^ (x >> 16) ^
+                      (x >> 22) ^ (x >> 23) ^ (x >> 26) ^ (x >> 30) ^ (x >> 41) ^ (x >> 42) ^
+                      (x >> 43) ^ (x >> 46) ^ (x >> 47)) &
                      1)
                     << 47);
     *state = x;
@@ -60,8 +60,9 @@ int ht2_hitag2_cipher_authenticate(uint64_t* state, const uint8_t* authenticator
     should[1] = ~(uint8_t)ht2_hitag2_byte(state);
     should[2] = ~(uint8_t)ht2_hitag2_byte(state);
     should[3] = ~(uint8_t)ht2_hitag2_byte(state);
-    return (should[0] == authenticator[0] && should[1] == authenticator[1] &&
-            should[2] == authenticator[2] && should[3] == authenticator[3]);
+    return (
+        should[0] == authenticator[0] && should[1] == authenticator[1] &&
+        should[2] == authenticator[2] && should[3] == authenticator[3]);
 }
 
 void ht2_hitag2_cipher_transcrypt(uint64_t* state, uint8_t* data, uint16_t bytes, uint16_t bits) {

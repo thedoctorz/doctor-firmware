@@ -1139,7 +1139,7 @@ static void subghz_view_receiver_exit_ex(void* context, bool keep_items) {
             furi_string_reset(model->preset_str);
             furi_string_reset(model->history_stat_str);
 
-                if(!keep_items) {
+            if(!keep_items) {
                     for
                         M_EACH(item_menu, model->history->data, SubGhzReceiverMenuItemArray_t) {
                             subghz_history_label_release(item_menu->label);
@@ -1149,25 +1149,25 @@ static void subghz_view_receiver_exit_ex(void* context, bool keep_items) {
                     model->idx = 0;
                     model->list_offset = 0;
                     model->history_item = 0;
-                }
-                model->nodraw = false;
-                model->hopping_enabled = false;
-                model->bin_raw_enabled = false;
-                model->raw_rx_tx = false;
-                model->raw_transmitting = false;
-                model->dual_mode = false;
-                model->dual_dashboard = true;
-                furi_string_reset(model->dual_int_str);
-                furi_string_reset(model->dual_ext_str);
-                free(model->activity_ext);
-                model->activity_ext = NULL;
-                model->activity_enabled = false;
-                free(model->activity);
-                model->activity = NULL;
-                model->rssi_history_index = 0;
-                model->rssi_history_ext_index = 0;
-                memset(model->rssi_history, 0, sizeof(model->rssi_history));
-                memset(model->rssi_history_ext, 0, sizeof(model->rssi_history_ext));
+            }
+            model->nodraw = false;
+            model->hopping_enabled = false;
+            model->bin_raw_enabled = false;
+            model->raw_rx_tx = false;
+            model->raw_transmitting = false;
+            model->dual_mode = false;
+            model->dual_dashboard = true;
+            furi_string_reset(model->dual_int_str);
+            furi_string_reset(model->dual_ext_str);
+            free(model->activity_ext);
+            model->activity_ext = NULL;
+            model->activity_enabled = false;
+            free(model->activity);
+            model->activity = NULL;
+            model->rssi_history_index = 0;
+            model->rssi_history_ext_index = 0;
+            memset(model->rssi_history, 0, sizeof(model->rssi_history));
+            memset(model->rssi_history_ext, 0, sizeof(model->rssi_history_ext));
         },
         false);
     furi_timer_stop(subghz_receiver->timer);

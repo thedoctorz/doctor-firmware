@@ -1023,10 +1023,9 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
     ManchesterEvent event = ManchesterEventReset;
     switch(instance->decoder.parser_step) {
     case SecPlus_v2DecoderStepReset:
-        if((!level) &&
-           (subghz_protocol_secplus_v2_is_gap(
-                duration, subghz_protocol_secplus_v2_const.min_count_bit_for_found) ||
-            subghz_protocol_secplus_v2_is_gap(duration, SECPLUS_V2_86_COUNT_BIT))) {
+        if((!level) && (subghz_protocol_secplus_v2_is_gap(
+                            duration, subghz_protocol_secplus_v2_const.min_count_bit_for_found) ||
+                        subghz_protocol_secplus_v2_is_gap(duration, SECPLUS_V2_86_COUNT_BIT))) {
             //Found header Security+ 2.0
             instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
             instance->decoder.decode_data = 0;

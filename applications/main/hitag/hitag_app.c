@@ -258,14 +258,25 @@ static void hitag_scan_draw(Canvas* canvas, void* model) {
                             (m->emu_auth > 0) ? "AUTH" :
                                                 "-";
         if(m->autotune) {
-            snprintf(l, sizeof(l), "%s pre%u W%u", m->at_locked ? "LOCK" : "Try", m->at_pre, m->at_wresp);
+            snprintf(
+                l,
+                sizeof(l),
+                "%s pre%u W%u",
+                m->at_locked ? "LOCK" : "Try",
+                m->at_pre,
+                m->at_wresp);
             canvas_draw_str(canvas, 2, 30, l);
             snprintf(l, sizeof(l), "this  P:%u R:%u", m->at_cur_p, m->at_cur_r);
             canvas_draw_str(canvas, 2, 42, l);
             if(m->at_best >= 0)
                 snprintf(
-                    l, sizeof(l), "best pre%u W%u R%u P%u",
-                    m->at_best_pre, m->at_best_wresp, m->at_best_r, m->at_best_p);
+                    l,
+                    sizeof(l),
+                    "best pre%u W%u R%u P%u",
+                    m->at_best_pre,
+                    m->at_best_wresp,
+                    m->at_best_r,
+                    m->at_best_p);
             else
                 snprintf(l, sizeof(l), "depth: %s", depth);
             canvas_draw_str(canvas, 2, 53, l);
@@ -492,7 +503,8 @@ static void hitag_timer_cb(void* ctx) {
     hitag_worker_get_pages(app->worker, pages, known);
     uint8_t sig = hitag_worker_get_read_best_bits(app->worker); // live coupling gauge
     uint8_t cnt = 0;
-    for(uint8_t p = 0; p < 8; p++) cnt += known[p] ? 1 : 0;
+    for(uint8_t p = 0; p < 8; p++)
+        cnt += known[p] ? 1 : 0;
     HitagStatus st = hitag_worker_get_status(app->worker);
     bool detected = (cnt > 0) || (st == HitagStatusDetected) || (st == HitagStatusRead);
     bool done = (cnt >= 8) || (st == HitagStatusRead);
@@ -501,17 +513,17 @@ static void hitag_timer_cb(void* ctx) {
     if(app->detect_mode && !app->detect_locked) {
         if(detected) {
             app->detect_locked = true;
-            app->tag_type = hitag_type_from_setting(app->detect_setting); // record the found family
+            app->tag_type =
+                hitag_type_from_setting(app->detect_setting); // record the found family
         } else {
             app->detect_ticks++;
             if(app->detect_ticks >= 16) { // ~4s per protocol
                 app->detect_ticks = 0;
-                app->detect_setting =
-                    (app->detect_setting == HitagWorkerSettingReadHitag2) ?
-                        HitagWorkerSettingRead :
-                    (app->detect_setting == HitagWorkerSettingRead) ?
-                        HitagWorkerSettingReadHitagS :
-                        HitagWorkerSettingReadHitag2;
+                app->detect_setting = (app->detect_setting == HitagWorkerSettingReadHitag2) ?
+                                          HitagWorkerSettingRead :
+                                      (app->detect_setting == HitagWorkerSettingRead) ?
+                                          HitagWorkerSettingReadHitagS :
+                                          HitagWorkerSettingReadHitag2;
                 hitag_restart_worker(app, app->detect_setting);
             }
         }
@@ -521,8 +533,8 @@ static void hitag_timer_cb(void* ctx) {
         const char* title = app->scan_title;
         if(app->detect_mode) {
             title = (app->detect_setting == HitagWorkerSettingReadHitag2) ? "Hitag2" :
-                    (app->detect_setting == HitagWorkerSettingRead)      ? "Hitag1" :
-                                                                                 "Hitag S";
+                    (app->detect_setting == HitagWorkerSettingRead)       ? "Hitag1" :
+                                                                            "Hitag S";
         }
         hitag_finish_to_content(app, title); // ré-entre teardown (mutex récursif)
         furi_mutex_release(app->worker_mutex);
@@ -571,7 +583,8 @@ static bool hitag_scan_input(InputEvent* event, void* ctx) {
         uint8_t tmp[32];
         hitag_worker_get_pages(app->worker, tmp, known);
         uint8_t cnt = 0;
-        for(uint8_t p = 0; p < 8; p++) cnt += known[p] ? 1 : 0;
+        for(uint8_t p = 0; p < 8; p++)
+            cnt += known[p] ? 1 : 0;
         if(cnt == 0) return true;
         hitag_finish_to_content(app, app->scan_title);
         return true;
@@ -685,9 +698,9 @@ static void hitag_save_sniff_log(HitagApp* app) {
         }
     char ts[24];
     hitag_timestamp(ts, sizeof(ts));
-    FuriString* path =
-        pw ? furi_string_alloc_printf("%s/snifflog_%08lX_%s.txt", HITAG_DIR, (unsigned long)pw, ts) :
-             furi_string_alloc_printf("%s/snifflog_%s.txt", HITAG_DIR, ts);
+    FuriString* path = pw ? furi_string_alloc_printf(
+                                "%s/snifflog_%08lX_%s.txt", HITAG_DIR, (unsigned long)pw, ts) :
+                            furi_string_alloc_printf("%s/snifflog_%s.txt", HITAG_DIR, ts);
     hitag_write_cmd_log(app, "Hitag2 sniff log", furi_string_get_cstr(path));
     furi_string_free(path);
 
@@ -698,7 +711,8 @@ static void hitag_save_sniff_log(HitagApp* app) {
         FuriString* sbody = furi_string_alloc();
         furi_string_printf(
             sbody, "Hitag2 real-tag reply (after START_AUTH)\nCells: %u (us each)\n\n", cn);
-        for(uint8_t i = 0; i < cn; i++) furi_string_cat_printf(sbody, "%u ", cells[i]);
+        for(uint8_t i = 0; i < cn; i++)
+            furi_string_cat_printf(sbody, "%u ", cells[i]);
         furi_string_cat_str(sbody, "\n");
         FuriString* spath = furi_string_alloc_printf("%s/realscope_%s.txt", HITAG_DIR, ts);
         File* f = storage_file_alloc(app->storage);
@@ -719,8 +733,10 @@ static void hitag_save_scope(HitagApp* app, const char* ts) {
     if(n == 0) return;
     storage_simply_mkdir(app->storage, HITAG_DIR);
     FuriString* body = furi_string_alloc();
-    furi_string_printf(body, "Hitag2 self-scope (last reply)\nCells: %u (us each)\n\n", (unsigned)n);
-    for(size_t i = 0; i < n; i++) furi_string_cat_printf(body, "%u ", cells[i]);
+    furi_string_printf(
+        body, "Hitag2 self-scope (last reply)\nCells: %u (us each)\n\n", (unsigned)n);
+    for(size_t i = 0; i < n; i++)
+        furi_string_cat_printf(body, "%u ", cells[i]);
     furi_string_cat_str(body, "\n");
     FuriString* path = furi_string_alloc_printf("%s/emuscope_%s.txt", HITAG_DIR, ts);
     File* f = storage_file_alloc(app->storage);
@@ -778,8 +794,7 @@ static uint8_t hitag_save_nonces(HitagApp* app) {
         app->last_pages[2],
         app->last_pages[3]);
     for(uint8_t i = 0; i < n; i++)
-        furi_string_cat_printf(
-            body, "%08lX %08lX\n", (unsigned long)nr[i], (unsigned long)ar[i]);
+        furi_string_cat_printf(body, "%08lX %08lX\n", (unsigned long)nr[i], (unsigned long)ar[i]);
     FuriString* path = furi_string_alloc_printf(
         "%s/nonces_%02X%02X%02X%02X_%s.txt",
         HITAG_DIR,
@@ -831,7 +846,12 @@ static void hitag_finish_sniff(HitagApp* app) {
         char msg[48];
         if(got)
             snprintf(
-                msg, sizeof(msg), "%02X %02X %02X %02X -> settings", pwd[0], pwd[1], pwd[2],
+                msg,
+                sizeof(msg),
+                "%02X %02X %02X %02X -> settings",
+                pwd[0],
+                pwd[1],
+                pwd[2],
                 pwd[3]);
         else
             snprintf(msg, sizeof(msg), "No 82xx write seen");
@@ -906,8 +926,8 @@ static void hitag_text_input_cb(void* ctx) {
     bool ok;
     FuriString* np = furi_string_alloc_printf("%s/%s%s", HITAG_DIR, app->save_name, HITAG_EXT);
     if(app->renaming) {
-        ok = storage_common_rename(
-                 app->storage, app->loaded_path, furi_string_get_cstr(np)) == FSE_OK;
+        ok = storage_common_rename(app->storage, app->loaded_path, furi_string_get_cstr(np)) ==
+             FSE_OK;
         app->renaming = false;
     } else {
         ok = hitag_save_file(app, app->save_name);
@@ -1113,7 +1133,8 @@ static void hitag_save_autotune_log(HitagApp* app) {
     hitag_timestamp(ts, sizeof(ts));
     FuriString* body = furi_string_alloc();
     furi_string_cat_printf(
-        body, "Hitag2 autotune (preamble x T_wresp, leadbit=off)%s\n\n",
+        body,
+        "Hitag2 autotune (preamble x T_wresp, leadbit=off)%s\n\n",
         app->at_locked ? " [LOCKED on a hit]" : "");
     for(uint8_t i = 0; i < HITAG_AT_NCOMBO; i++) {
         furi_string_cat_printf(
@@ -1149,8 +1170,8 @@ static void hitag_save_autotune_log(HitagApp* app) {
 
 /* ---------------------------------- emulate tuning -------------------------------- */
 
-#define HITAG_PRE_MIN 3u
-#define HITAG_WRESP_MIN 1536u // 192 carrier periods
+#define HITAG_PRE_MIN    3u
+#define HITAG_WRESP_MIN  1536u // 192 carrier periods
 #define HITAG_WRESP_STEP 64u // 8 carrier periods per step
 
 // Mode: Normal (validate password) vs Tolerant (answer config on any 32-bit frame,
@@ -1170,14 +1191,13 @@ static void hitag_setting_timing_cb(VariableItem* item) {
 
 static void hitag_tuning_wresp_cb(VariableItem* item) {
     HitagApp* app = variable_item_get_context(item);
-    uint32_t v = HITAG_WRESP_MIN + (uint32_t)variable_item_get_current_value_index(item) * HITAG_WRESP_STEP;
+    uint32_t v =
+        HITAG_WRESP_MIN + (uint32_t)variable_item_get_current_value_index(item) * HITAG_WRESP_STEP;
     app->emu_wresp_us = v;
     char b[12];
     snprintf(b, sizeof(b), "%lu", (unsigned long)v);
     variable_item_set_current_value_text(item, b);
 }
-
-
 
 // Emulation tuning: Mode (Normal/Tolerant) + Timing (Fixed/Auto) + T_wresp. The logging
 // toggles (Lean logs, Debug traces) live in the Debug menu. Preamble/leadbit are NOT exposed:
@@ -1195,7 +1215,8 @@ void hitag_handle_emu_settings(HitagApp* app) {
     variable_item_set_current_value_index(it, app->emu_auto ? 1 : 0);
     variable_item_set_current_value_text(it, app->emu_auto ? "Auto" : "Fixed");
 
-    it = variable_item_list_add(app->tuning, "T_wresp us", 9, hitag_tuning_wresp_cb, app); // 1536..2048
+    it = variable_item_list_add(
+        app->tuning, "T_wresp us", 9, hitag_tuning_wresp_cb, app); // 1536..2048
     uint32_t widx = (app->emu_wresp_us > HITAG_WRESP_MIN) ?
                         (app->emu_wresp_us - HITAG_WRESP_MIN) / HITAG_WRESP_STEP :
                         0;
@@ -1280,23 +1301,23 @@ void hitag_byte_input_cb(void* ctx) {
 /* ---------------------------------- main menu ------------------------------------- */
 
 static HitagTagType hitag_type_from_setting(HitagWorkerSetting s) {
-    return (s == HitagWorkerSettingRead)          ? HitagTypeHt1 :
-           (s == HitagWorkerSettingReadHitagS)    ? HitagTypeHtS :
-           (s == HitagWorkerSettingSniffHitagS82xx) ? HitagTypeHtS :
-                                                          HitagTypeHt2; // ReadHitag2 / SniffHitag2[Nonce]
+    return (s == HitagWorkerSettingRead)       ? HitagTypeHt1 :
+           (s == HitagWorkerSettingReadHitagS) ? HitagTypeHtS :
+           (s == HitagWorkerSettingSniffHitagS82xx) ?
+                                                 HitagTypeHtS :
+                                                 HitagTypeHt2; // ReadHitag2 / SniffHitag2[Nonce]
 }
 
 // true if the setting is one of the passive sniff modes (password / nonces / 82xx)
 static inline bool hitag_setting_is_sniff(HitagWorkerSetting s) {
-    return s == HitagWorkerSettingSniffHitag2 ||
-           s == HitagWorkerSettingSniffHitag2Nonce ||
+    return s == HitagWorkerSettingSniffHitag2 || s == HitagWorkerSettingSniffHitag2Nonce ||
            s == HitagWorkerSettingSniffHitagS82xx;
 }
 // live-display kind for a sniff setting: 0 = password, 1 = crypto nonces, 2 = Hitag S 82xx
 static inline uint8_t hitag_sniff_kind(HitagWorkerSetting s) {
     return s == HitagWorkerSettingSniffHitag2Nonce ? 1 :
            s == HitagWorkerSettingSniffHitagS82xx  ? 2 :
-                                                           0;
+                                                     0;
 }
 static const char* hitag_type_prefix(HitagTagType t) {
     return t == HitagTypeHt1 ? "hitag1" : t == HitagTypeHtS ? "hitags" : "hitag2";
@@ -1324,7 +1345,6 @@ void hitag_start_detect(HitagApp* app) {
     hitag_worker_start(app->worker, app->detect_setting);
     hitag_show_scan(app, "Detecting tag", false, true);
 }
-
 
 /* ------------------------------- settings persistence ----------------------------- */
 
@@ -1418,10 +1438,10 @@ int32_t hitag_app(void* p) {
     // preload a DEMO dump so Emulate/Autotune run out of the box (no file browser).
     // p0=UID 12345678, p1=pwd MIKR (password mode), p4="DEMO"; p5-7 = test patterns.
     {
-        static const uint8_t badge[32] = {
-            0x12, 0x34, 0x56, 0x78, 0x4D, 0x49, 0x4B, 0x52, 0x00, 0x00, 0x00,
-            0x00, 0x06, 0xAA, 0x48, 0x54, 0x44, 0x45, 0x4D, 0x4F, 0xAA, 0xAA,
-            0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA};
+        static const uint8_t badge[32] = {0x12, 0x34, 0x56, 0x78, 0x4D, 0x49, 0x4B, 0x52,
+                                          0x00, 0x00, 0x00, 0x00, 0x06, 0xAA, 0x48, 0x54,
+                                          0x44, 0x45, 0x4D, 0x4F, 0xAA, 0xAA, 0xAA, 0xAA,
+                                          0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA};
         memcpy(app->last_pages, badge, 32);
         app->has_data = true;
         app->tag_type = HitagTypeHt2; // the preloaded demo is a Hitag2 password-mode dump
@@ -1439,7 +1459,8 @@ int32_t hitag_app(void* p) {
 
     app->submenu = submenu_alloc();
     hitag_build_menu(app, MLTop);
-    view_dispatcher_add_view(app->view_dispatcher, HitagViewSubmenu, submenu_get_view(app->submenu));
+    view_dispatcher_add_view(
+        app->view_dispatcher, HitagViewSubmenu, submenu_get_view(app->submenu));
 
     app->scan_view = view_alloc();
     view_allocate_model(app->scan_view, ViewModelTypeLocking, sizeof(HitagScanModel));

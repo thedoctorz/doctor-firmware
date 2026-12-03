@@ -618,7 +618,8 @@ static void nfc_protocol_support_mf_ultralight_prepare(NfcApp* instance) {
     UNUSED(instance);
 }
 
-static bool nfc_protocol_support_mf_ultralight_generate(NfcApp* instance, uint32_t generator_type) {
+static bool
+    nfc_protocol_support_mf_ultralight_generate(NfcApp* instance, uint32_t generator_type) {
     if(generator_type > NfcDataGeneratorTypeNTAGI2CPlus2k) {
         return false;
     }

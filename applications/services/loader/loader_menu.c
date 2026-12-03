@@ -110,8 +110,7 @@ static void loader_menu_build_menu(LoaderMenu* loader_menu, const char* selectio
 
     for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
         if(strcmp(FLIPPER_APPS[i].name, "Sub-GHz") == 0) subghz_position = position;
-        if(selection && strcmp(selection, FLIPPER_APPS[i].name) == 0)
-            selected_position = position;
+        if(selection && strcmp(selection, FLIPPER_APPS[i].name) == 0) selected_position = position;
         menu_add_item(
             menu,
             FLIPPER_APPS[i].name,

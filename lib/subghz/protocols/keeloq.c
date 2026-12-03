@@ -30,9 +30,9 @@
 #define KEELOQ_DEA_MIO_DISC_MASK   0xFFFu
 #define KEELOQ_DEA_MIO_SERIAL_MASK 0x3FFu
 
-#define KEELOQ_DEA_MIO_MATCH_MASK  0x0FFu
+#define KEELOQ_DEA_MIO_MATCH_MASK 0x0FFu
 
-#define KEELOQ_DEA_MIO_OVR_SET     0xC00u
+#define KEELOQ_DEA_MIO_OVR_SET 0xC00u
 
 typedef struct {
     uint16_t offset;
@@ -47,15 +47,33 @@ typedef struct {
 } KeeloqResyncPack;
 
 static const KeeloqResyncFrame keeloq_resync_pack_old[] = {
-    {0, true, 1},      {1, true, 1},      {15999, false, 1}, {16000, false, 1},
-    {31997, false, 1}, {31998, false, 1}, {47995, false, 1}, {47996, false, 1},
-    {49533, false, 1}, {49534, false, 1}, {65534, true, 1},  {65535, true, 1},
+    {0, true, 1},
+    {1, true, 1},
+    {15999, false, 1},
+    {16000, false, 1},
+    {31997, false, 1},
+    {31998, false, 1},
+    {47995, false, 1},
+    {47996, false, 1},
+    {49533, false, 1},
+    {49534, false, 1},
+    {65534, true, 1},
+    {65535, true, 1},
 };
 
 static const KeeloqResyncFrame keeloq_resync_pack_dhre[] = {
-    {0, true, 1},      {1, true, 1},      {13108, false, 1}, {13109, false, 1},
-    {26216, false, 1}, {26217, false, 1}, {39324, false, 1}, {39325, false, 1},
-    {52432, false, 1}, {52433, false, 1}, {0, false, 1},     {1, true, 1},
+    {0, true, 1},
+    {1, true, 1},
+    {13108, false, 1},
+    {13109, false, 1},
+    {26216, false, 1},
+    {26217, false, 1},
+    {39324, false, 1},
+    {39325, false, 1},
+    {52432, false, 1},
+    {52433, false, 1},
+    {0, false, 1},
+    {1, true, 1},
 };
 
 static const KeeloqResyncFrame keeloq_resync_pack_cv01[] = {
@@ -658,8 +676,10 @@ static bool subghz_protocol_keeloq_gen_data(
                         case KEELOQ_LEARNING_PANDORA_HOP + 2:
                         case KEELOQ_LEARNING_PANDORA_HOP + 3:
                             hop = subghz_protocol_keeloq_common_pandora_hop_inverse(
-                                subghz_protocol_keeloq_common_encrypt(decrypt, manufacture_code->key),
-                                (uint8_t)(manufacture_code->type - KEELOQ_LEARNING_PANDORA_HOP + 1));
+                                subghz_protocol_keeloq_common_encrypt(
+                                    decrypt, manufacture_code->key),
+                                (uint8_t)(manufacture_code->type - KEELOQ_LEARNING_PANDORA_HOP +
+                                          1));
                             break;
                         case KEELOQ_LEARNING_TELCOMA_TABLE_HI: {
                             uint32_t telcoma_table[4] = {0};
@@ -824,7 +844,6 @@ static size_t subghz_protocol_encoder_keeloq_encode_to_timings(
         return index;
     }
 
-
     const uint32_t te_short = instance->te;
     const uint32_t te_long = instance->te * 2;
 
@@ -880,9 +899,7 @@ static bool
        subghz_block_generic_global.btn_need_override)
         bypass = true;
 
-
     if(keeloq_counter_mode_is_pack() && !bypass) {
-
         const KeeloqResyncPack* pack = keeloq_counter_mode_pack();
         const size_t frames = keeloq_resync_pack_frames(pack);
         furi_check(frames <= KEELOQ_UPLOAD_PACK_FRAMES);
@@ -1101,10 +1118,8 @@ void subghz_protocol_decoder_keeloq_feed(void* context, bool level, uint32_t dur
             break;
         }
         if(instance->header_count > 2) {
-
             uint32_t te = 0;
             if(DURATION_DIFF(duration, KEELOQ_TE_FAST * 10) < KEELOQ_TE_FAST_GAP_DELTA) {
-
                 te = duration / 10;
             } else if(
                 DURATION_DIFF(duration, (uint32_t)subghz_protocol_keeloq_const.te_short * 10) <

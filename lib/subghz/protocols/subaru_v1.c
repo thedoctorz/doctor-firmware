@@ -15,23 +15,23 @@
 
 #define TAG "SubaruV1Protocol"
 
-#define SUBARU_V1_TE_HALF     122U
-#define SUBARU_V1_TE_PREAMBLE 244U
-#define SUBARU_V1_PRE_MIN     185U
-#define SUBARU_V1_PRE_MAX     305U
-#define SUBARU_V1_HALF_MIN    45U
-#define SUBARU_V1_HALF_MAX    185U
-#define SUBARU_V1_GAP_US      1340U
+#define SUBARU_V1_TE_HALF      122U
+#define SUBARU_V1_TE_PREAMBLE  244U
+#define SUBARU_V1_PRE_MIN      185U
+#define SUBARU_V1_PRE_MAX      305U
+#define SUBARU_V1_HALF_MIN     45U
+#define SUBARU_V1_HALF_MAX     185U
+#define SUBARU_V1_GAP_US       1340U
 #define SUBARU_V1_PREAMBLE_MIN 20U
 
-#define SUBARU_V1_FRAME_BITS 57U
-#define SUBARU_V1_HALVES     (2U * SUBARU_V1_FRAME_BITS)
-#define SUBARU_V1_DATA_BITS  56U
+#define SUBARU_V1_FRAME_BITS   57U
+#define SUBARU_V1_HALVES       (2U * SUBARU_V1_FRAME_BITS)
+#define SUBARU_V1_DATA_BITS    56U
 #define SUBARU_V1_COUNTER_MASK 0xFFFFFUL
 
-#define SUBARU_V1_PRE_FIRST  527U
-#define SUBARU_V1_PRE_REPEAT 63U
-#define SUBARU_V1_COPIES     3U
+#define SUBARU_V1_PRE_FIRST       527U
+#define SUBARU_V1_PRE_REPEAT      63U
+#define SUBARU_V1_COPIES          3U
 /* preamble 527 + 63 + 63, at most 114 frame entries/copy, one trailing gap/copy. */
 #define SUBARU_V1_UPLOAD_CAPACITY 1024U
 

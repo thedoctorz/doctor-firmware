@@ -126,8 +126,7 @@ typedef struct {
     uint16_t msb_count;
     bool enhanced_dict;
     uint16_t current_key_idx;
-    uint8_t*
-        cuid_key_indices_bitmap;
+    uint8_t* cuid_key_indices_bitmap;
 } NfcMfClassicDictAttackContext;
 
 typedef struct {
@@ -141,7 +140,6 @@ typedef struct {
 typedef NfcMfUltralightCDictContext NfcMfUltralightAesDictContext;
 
 typedef struct {
-
     KeysDict* user_dict;
     KeysDict* system_dict;
     bool on_system_dict;

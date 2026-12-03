@@ -9,6 +9,15 @@
  * from the app would link the protocol's implementation into the app.
  */
 static constexpr auto mf_desfire_plugin_api_table = sort(create_array_t<sym_entry>(
-    API_METHOD(mf_desfire_get_application, const MfDesfireApplication*, (const MfDesfireData* data, const MfDesfireApplicationId* app_id)),
-    API_METHOD(mf_desfire_get_file_data, const MfDesfireFileData*, (const MfDesfireApplication* data, const MfDesfireFileId* file_id)),
-    API_METHOD(mf_desfire_get_file_settings, const MfDesfireFileSettings*, (const MfDesfireApplication* data, const MfDesfireFileId* file_id))));
+    API_METHOD(
+        mf_desfire_get_application,
+        const MfDesfireApplication*,
+        (const MfDesfireData* data, const MfDesfireApplicationId* app_id)),
+    API_METHOD(
+        mf_desfire_get_file_data,
+        const MfDesfireFileData*,
+        (const MfDesfireApplication* data, const MfDesfireFileId* file_id)),
+    API_METHOD(
+        mf_desfire_get_file_settings,
+        const MfDesfireFileSettings*,
+        (const MfDesfireApplication* data, const MfDesfireFileId* file_id))));

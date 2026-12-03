@@ -31,4 +31,3 @@ bool subghz_protocol_encoder_toyota_get_upload_view(
     void* context,
     const LevelDuration** upload,
     size_t* size);
-

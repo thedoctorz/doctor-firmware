@@ -15,7 +15,6 @@
 
 #include <nfc/protocols/nfc_protocol_registry.h>
 
-
 // Under assets/ so the saved-cards browser never lists it.
 #define NFC_PROTOCOL_SUPPORT_SWAP_PATH (NFC_APP_FOLDER "/assets/.plugin_swap.nfc")
 
@@ -375,10 +374,8 @@ static bool nfc_protocol_support_begin_scene(
  * @param[out] enter set when the swap is done and the scene's on_enter is due.
  * @return true if the event belonged to the deferred entry.
  */
-static bool nfc_protocol_support_swap_on_event(
-    NfcApp* instance,
-    SceneManagerEvent event,
-    bool* enter) {
+static bool
+    nfc_protocol_support_swap_on_event(NfcApp* instance, SceneManagerEvent event, bool* enter) {
     *enter = false;
     NfcProtocolSupportSwap* swap = &nfc_protocol_support_swap;
     if(!swap->pending) return false;
@@ -413,10 +410,8 @@ static bool nfc_protocol_support_swap_on_exit(NfcApp* instance) {
     return true;
 }
 
-static const NfcProtocolSupportExtraScene* nfc_protocol_support_find_extra(
-    NfcProtocol protocol,
-    uint32_t scene_id,
-    NfcApp* instance) {
+static const NfcProtocolSupportExtraScene*
+    nfc_protocol_support_find_extra(NfcProtocol protocol, uint32_t scene_id, NfcApp* instance) {
     const NfcProtocolSupportBase* base = nfc_protocol_support_get(protocol, instance);
     if(base == NULL || base->extra_scenes == NULL) {
         return NULL;
@@ -436,15 +431,10 @@ static bool nfc_protocol_support_extra_needs_dict_attack(uint32_t scene_id) {
            scene_id == NfcSceneMfUltralightAesDictAttack;
 }
 
-static void nfc_protocol_support_extra_enter(
-    NfcProtocol protocol,
-    uint32_t scene_id,
-    NfcApp* instance);
+static void
+    nfc_protocol_support_extra_enter(NfcProtocol protocol, uint32_t scene_id, NfcApp* instance);
 
-void nfc_protocol_support_extra_on_enter(
-    NfcProtocol protocol,
-    uint32_t scene_id,
-    void* context) {
+void nfc_protocol_support_extra_on_enter(NfcProtocol protocol, uint32_t scene_id, void* context) {
     furi_assert(context);
     NfcApp* instance = context;
 
@@ -474,7 +464,8 @@ void nfc_protocol_support_extra_on_enter(
     // poller and are never resident under a screen that does not use it.
     bool offline = false;
     if(protocol == NfcProtocolMfPlus) {
-        offline = scene_id != NfcSceneMfPlusDictAttack && scene_id != NfcSceneMfPlusUpdateInitial &&
+        offline = scene_id != NfcSceneMfPlusDictAttack &&
+                  scene_id != NfcSceneMfPlusUpdateInitial &&
                   scene_id != NfcSceneMfPlusUpdateInitialSuccess &&
                   scene_id != NfcSceneMfPlusUpdateInitialWrongCard;
     } else if(protocol == NfcProtocolMfClassic) {
@@ -494,10 +485,8 @@ void nfc_protocol_support_extra_on_enter(
     }
 }
 
-static void nfc_protocol_support_extra_enter(
-    NfcProtocol protocol,
-    uint32_t scene_id,
-    NfcApp* instance) {
+static void
+    nfc_protocol_support_extra_enter(NfcProtocol protocol, uint32_t scene_id, NfcApp* instance) {
     const NfcProtocolSupportExtraScene* extra =
         nfc_protocol_support_find_extra(protocol, scene_id, instance);
     if(extra == NULL || extra->on_enter == NULL) {
@@ -535,10 +524,7 @@ bool nfc_protocol_support_extra_on_event(
     return extra->on_event(instance, event);
 }
 
-void nfc_protocol_support_extra_on_exit(
-    NfcProtocol protocol,
-    uint32_t scene_id,
-    void* context) {
+void nfc_protocol_support_extra_on_exit(NfcProtocol protocol, uint32_t scene_id, void* context) {
     furi_assert(context);
     NfcApp* instance = context;
 
@@ -594,15 +580,11 @@ void nfc_protocol_support_on_enter(NfcProtocolSupportScene scene, void* context)
                 nfc_detected_protocols_get_selected(instance->detected_protocols) :
                 nfc_device_get_protocol(instance->nfc_device);
         ready = nfc_protocol_support_begin_scene(instance, protocol, NfcProtocolBuildRead, true);
-    } else if(
-        scene == NfcProtocolSupportSceneEmulate || scene == NfcProtocolSupportSceneReadSuccess) {
+    } else if(scene == NfcProtocolSupportSceneEmulate || scene == NfcProtocolSupportSceneReadSuccess) {
         // The listener needs the room the read build would take, and so do
         // the larger card parsers run on a fresh read (troika is 15 KB).
         ready = nfc_protocol_support_begin_scene(
-            instance,
-            nfc_device_get_protocol(instance->nfc_device),
-            NfcProtocolBuildEmulate,
-            true);
+            instance, nfc_device_get_protocol(instance->nfc_device), NfcProtocolBuildEmulate, true);
     }
     if(ready) nfc_protocol_support_scenes[scene].on_enter(instance);
 }
@@ -764,8 +746,7 @@ static bool nfc_protocol_support_scene_read_on_event(NfcApp* instance, SceneMana
             // build stays and the parsers get whatever memory is left.
             const bool sync_build =
                 protocol == NfcProtocolMfClassic &&
-                nfc_protocol_support_require_build(
-                    protocol, instance, NfcProtocolBuildSync, true);
+                nfc_protocol_support_require_build(protocol, instance, NfcProtocolBuildSync, true);
             bool card_lost;
             const bool card_read = nfc_supported_cards_read(
                 instance->nfc_supported_cards, instance->nfc_device, instance->nfc, &card_lost);
@@ -782,9 +763,8 @@ static bool nfc_protocol_support_scene_read_on_event(NfcApp* instance, SceneMana
                 dolphin_deed(DolphinDeedNfcReadSuccess);
                 consumed = true;
             } else if(
-                sync_build &&
-                !nfc_protocol_support_require_build(
-                    protocol, instance, NfcProtocolBuildRead, true)) {
+                sync_build && !nfc_protocol_support_require_build(
+                                  protocol, instance, NfcProtocolBuildRead, true)) {
                 // The dictionary attack needs the read build back.
                 nfc_protocol_support_show_no_memory(instance);
                 scene_manager_search_and_switch_to_previous_scene(

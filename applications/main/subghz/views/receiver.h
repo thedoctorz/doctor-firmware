@@ -98,4 +98,7 @@ void subghz_view_receiver_exit_keep_items(void* context);
 uint16_t subghz_view_receiver_get_item_count(SubGhzViewReceiver* subghz_receiver);
 
 void subghz_view_receiver_set_raw_rx_tx(
-    SubGhzViewReceiver* receiver, bool enabled, bool transmitting, const char* filename);
+    SubGhzViewReceiver* receiver,
+    bool enabled,
+    bool transmitting,
+    const char* filename);
